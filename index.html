@@ -264,7 +264,7 @@
     </style>
 </head>
 <body>
-    <div class="nx-notice-stack" id="notice-top-container"></div>
+    <div id="notice-top"></div>
     
     <div class="card">
         <div id="loading">
@@ -275,15 +275,13 @@
         <div id="cache-info" class="cache-info"></div>
     </div>
     
-    <div class="nx-notice-stack" id="notice-bottom-container"></div>
+    <div id="notice-bottom"></div>
 
     <script>
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
         const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
-        let loadedNotices = {};
-        const noticePositions = ['top', 'bottom', 'center'];
 
         function displayProfile(data) {
             const loading = document.getElementById('loading');
@@ -329,102 +327,43 @@
 
         function loadNotices() {
             console.log('Loading notices...');
-            loadedNotices = {};
-            
-            noticePositions.forEach(function(position) {
-                loadNotice(position);
+            ['top', 'center', 'bottom'].forEach(function(position) {
+                const script = document.createElement('script');
+                script.src = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
+                script.dataset.position = position;
+                document.head.appendChild(script);
             });
         }
 
-        function loadNotice(position) {
-            const url = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
-            
-            const script = document.createElement('script');
-            script.id = 'notice-script-' + position;
-            script.src = url;
-            script.dataset.position = position;
-            
-            script.onerror = function() {
-                console.error('Failed to load notice:', position);
-                loadedNotices[position] = 'error';
-                checkNoticesComplete();
-            };
-            
-            document.head.appendChild(script);
-            console.log('Loading notice:', position);
-        }
-
         function handleNoticeData(data) {
-            console.log('Notice data received:', data);
+            console.log('Notice data:', data);
             
-            if (!data || data.error) {
-                console.log('No notice for this position');
-                checkNoticesComplete();
+            if (!data || !data.success || !data.html) {
                 return;
             }
             
-            let htmlContent = null;
-            let noticeType = 'info';
-            let position = 'top';
+            var html = data.html;
             
-            if (data.success === true && data.html) {
-                htmlContent = data.html;
-                if (htmlContent.includes('modal') || htmlContent.includes('center')) {
-                    position = 'center';
-                }
-            } else if (data.content) {
-                htmlContent = data.content;
-            } else if (data.notice) {
-                htmlContent = data.notice;
+            if (html.includes('modal')) {
+                var overlay = document.createElement('div');
+                overlay.className = 'nx-modal-overlay nx-blur-bg';
+                overlay.innerHTML = html;
+                document.body.appendChild(overlay);
+                return;
             }
             
-            if (htmlContent && htmlContent.trim().length > 0) {
-                if (position === 'center' || htmlContent.includes('modal')) {
-                    const overlay = document.createElement('div');
-                    overlay.className = 'nx-modal-overlay nx-blur-bg';
-                    overlay.innerHTML = htmlContent;
-                    document.body.appendChild(overlay);
-                    console.log('Center notice displayed as modal');
-                } else {
-                    const container = document.getElementById('notice-top-container');
-                    if (container) {
-                        const wrapper = document.createElement('div');
-                        wrapper.className = 'nx-notice nx-notice-info';
-                        
-                        const iconMap = {
-                            'top': '📢',
-                            'bottom': '📌'
-                        };
-                        const icon = iconMap[position] || '📢';
-                        
-                        let noticeClass = 'nx-notice-info';
-                        if (htmlContent.includes('success')) {
-                            noticeClass = 'nx-notice-success';
-                        } else if (htmlContent.includes('warning')) {
-                            noticeClass = 'nx-notice-warning';
-                        } else if (htmlContent.includes('error') || htmlContent.includes('danger')) {
-                            noticeClass = 'nx-notice-danger';
-                        }
-                        
-                        wrapper.className = 'nx-notice ' + noticeClass;
-                        
-                        wrapper.innerHTML = `
-                            <span class="nx-notice-icon">${icon}</span>
-                            <div class="nx-notice-body">${htmlContent}</div>
-                            <button class="nx-notice-close" onclick="this.closest('.nx-notice').remove()">✕</button>
-                        `;
-                        
-                        container.appendChild(wrapper);
-                        console.log('Notice displayed in:', position);
-                    }
-                }
+            var container = document.getElementById('notice-top');
+            if (container && !container.innerHTML) {
+                container.innerHTML = html;
+                container.className = 'nx-notice-stack';
+                return;
             }
             
-            checkNoticesComplete();
-        }
-
-        function checkNoticesComplete() {
-            console.log('Notice loaded');
+            container = document.getElementById('notice-bottom');
+            if (container && !container.innerHTML) {
+                container.innerHTML = html;
+                container.className = 'nx-notice-stack';
+            }
         }
 
         function handleProfileData(data) {
@@ -448,7 +387,7 @@
             `;
             
             document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
-            document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
+            document.querySelectorAll('[data-position]').forEach(el => el.remove());
             
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
