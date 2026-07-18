@@ -29,6 +29,7 @@
             text-align: center;
             color: #64748b;
             padding: 60px 0;
+            font-size: 1.1rem;
         }
         #loading .spinner {
             display: inline-block;
@@ -44,6 +45,16 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        #loading::after {
+            content: '...';
+            animation: dots 1.5s steps(3, end) infinite;
+        }
+        @keyframes dots {
+            0% { content: ''; }
+            33% { content: '.'; }
+            66% { content: '..'; }
+            100% { content: '...'; }
+        }
         #content { display: none; }
         #content h1 {
             color: #1e40af;
@@ -56,6 +67,7 @@
             max-width: 100%;
             border-radius: 12px;
             margin: 24px 0;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
         }
         #content ul {
             margin: 1.2rem 0 1.8rem 2rem;
@@ -68,7 +80,9 @@
         #content a {
             color: #1e40af;
             text-decoration: none;
+            font-weight: 500;
             border-bottom: 2px solid #e2e8f0;
+            transition: border-color 0.2s ease;
         }
         #content a:hover { border-bottom-color: #1e40af; }
         .error-container {
@@ -107,14 +121,9 @@
 
     <script>
         // =============================================
-        // USING THE WORKING API DIRECTLY
+        // USING YOUR OWN PROXY - NO REQUEST LIMITS
         // =============================================
-        // Your API is at /api/mahad.php and returns 200 OK
-        const API_URL = 'https://www.norielix.com/api/mahad.php';
-        
-        // Fallback: corsproxy.io if the above doesn't work
-        const FALLBACK_URL = 'https://corsproxy.io/?' + 
-            encodeURIComponent('https://www.norielix.com/admin/api/mahad.php');
+        const API_URL = 'https://www.norielix.com/api/mahad-proxy.php';
         
         async function loadProfile() {
             const loading = document.getElementById('loading');
@@ -127,65 +136,55 @@
                 <div>Loading profile</div>
             `;
             
-            // Try both URLs
-            const urls = [API_URL, FALLBACK_URL];
-            
-            for (let i = 0; i < urls.length; i++) {
-                try {
-                    const url = urls[i];
-                    console.log(`📡 Attempt ${i + 1}/${urls.length}: ${url}`);
-                    
-                    const response = await fetch(url, {
-                        cache: 'no-store',
-                        headers: {
-                            'Cache-Control': 'no-cache',
-                            'Pragma': 'no-cache'
-                        }
-                    });
-                    
-                    if (!response.ok) {
-                        console.log(`❌ Attempt ${i + 1} failed: HTTP ${response.status}`);
-                        continue;
+            try {
+                console.log('📡 Fetching from:', API_URL);
+                
+                const response = await fetch(API_URL, {
+                    cache: 'no-store',
+                    headers: {
+                        'Cache-Control': 'no-cache',
+                        'Pragma': 'no-cache'
                     }
-                    
-                    const data = await response.json();
-                    console.log('✅ Data received:', data);
-                    
-                    if (!data.title || !data.content) {
-                        throw new Error('Incomplete data');
-                    }
-                    
-                    document.title = data.title + ' | Norielix';
-                    
-                    let html = `<h1>${escapeHtml(data.title)}</h1>`;
-                    if (data.image) {
-                        html += `<img src="${escapeHtml(data.image)}" alt="${escapeHtml(data.title)}" loading="lazy">`;
-                    }
-                    html += data.content;
-                    
-                    content.innerHTML = html;
-                    loading.style.display = 'none';
-                    content.style.display = 'block';
-                    
-                    console.log('✅ Profile loaded successfully');
-                    return;
-                    
-                } catch (error) {
-                    console.error(`❌ Attempt ${i + 1} error:`, error.message);
-                    if (i === urls.length - 1) {
-                        loading.innerHTML = `
-                            <div class="error-container">
-                                <div class="icon">⚠️</div>
-                                <h3>Failed to load profile</h3>
-                                <p>Please refresh the page or try again later</p>
-                                <button class="retry-btn" onclick="loadProfile()">
-                                    🔄 Try Again
-                                </button>
-                            </div>
-                        `;
-                        loading.style.display = 'block';
-                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
+                
+                const data = await response.json();
+                console.log('✅ Data received');
+                
+                if (!data.title || !data.content) {
+                    throw new Error('Incomplete data received');
+                }
+                
+                document.title = data.title + ' | Norielix';
+                
+                let html = `<h1>${escapeHtml(data.title)}</h1>`;
+                if (data.image) {
+                    html += `<img src="${escapeHtml(data.image)}" alt="${escapeHtml(data.title)}" loading="lazy">`;
+                }
+                html += data.content;
+                
+                content.innerHTML = html;
+                loading.style.display = 'none';
+                content.style.display = 'block';
+                
+                console.log('✅ Profile loaded successfully');
+                
+            } catch (error) {
+                console.error('❌ Error:', error);
+                loading.innerHTML = `
+                    <div class="error-container">
+                        <div class="icon">⚠️</div>
+                        <h3>Failed to load profile</h3>
+                        <p>Please refresh the page or try again later</p>
+                        <button class="retry-btn" onclick="loadProfile()">
+                            🔄 Try Again
+                        </button>
+                    </div>
+                `;
+                loading.style.display = 'block';
             }
         }
         
