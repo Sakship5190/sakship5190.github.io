@@ -32,9 +32,11 @@
             padding: 48px 20px;
             min-height: 100vh;
         }
-        .card {
+        .wrapper {
             max-width: 760px;
             margin: 0 auto;
+        }
+        .card {
             background: #ffffff;
             border: 1px solid #e9eef2;
             border-radius: 20px;
@@ -182,6 +184,15 @@
             display: none !important;
         }
 
+        /* Notice containers outside the card */
+        #notice-top,
+        #notice-bottom {
+            max-width: 760px;
+            margin: 0 auto;
+        }
+        #notice-top { margin-bottom: 16px; }
+        #notice-bottom { margin-top: 16px; }
+
         .error-container {
             text-align: center;
             padding: 50px 20px;
@@ -213,16 +224,29 @@
             .card { padding: 28px 20px; }
             #content h1 { font-size: 1.8rem; }
             .nx-notice { padding: 14px 16px; font-size: 13.5px; }
+            #notice-top,
+            #notice-bottom {
+                max-width: 100%;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="card">
-        <div id="loading">
-            <div class="spinner"></div>
-            <div>Loading profile</div>
+    <div class="wrapper">
+        <!-- NOTICES - TOP (outside card) -->
+        <div id="notice-top" class="notice-placeholder"></div>
+
+        <div class="card">
+            <div id="loading">
+                <div class="spinner"></div>
+                <div>Loading profile</div>
+            </div>
+            <div id="content"></div>
         </div>
-        <div id="content"></div>
+
+        <!-- NOTICES - BOTTOM (outside card) -->
+        <div id="notice-bottom" class="notice-placeholder"></div>
+
         <div id="cache-info" class="cache-info"></div>
     </div>
 
@@ -235,7 +259,7 @@
         let jsonpTimeout = null;
         let isDataLoaded = false;
         let noticeCount = 0;
-        const totalNotices = 3;
+        const totalNotices = 2; // Only top and bottom (center is modal)
 
         // =============================================
         // Display Profile Data
@@ -270,15 +294,6 @@
             }
             html += data.content;
             
-            // Add notice placeholders
-            html += `
-                <div id="notices-container">
-                    <div id="notice-top" class="notice-placeholder"></div>
-                    <div id="notice-center" class="notice-placeholder"></div>
-                    <div id="notice-bottom" class="notice-placeholder"></div>
-                </div>
-            `;
-            
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
@@ -299,10 +314,10 @@
             console.log('📡 Loading notices via JSONP...');
             noticeCount = 0;
             
-            const positions = ['top', 'center', 'bottom'];
-            positions.forEach(position => {
-                loadNotice(position);
-            });
+            // Load top and bottom notices (center is modal, handled separately)
+            loadNotice('top');
+            loadNotice('bottom');
+            loadNotice('center'); // Modal
         }
 
         function loadNotice(position) {
@@ -340,7 +355,6 @@
             const scripts = document.querySelectorAll('[id^="notice-script-"]');
             for (const script of scripts) {
                 if (script.dataset.position) {
-                    // Use data.position if available, otherwise use the script's position
                     if (data && data.position) {
                         targetPosition = data.position;
                     } else {
@@ -389,7 +403,7 @@
             }
             
             if (htmlContent && htmlContent.trim().length > 0) {
-                // CRITICAL FIX: Check if the server already sent a complete nx-notice
+                // Check if the server already sent a complete nx-notice
                 const trimmed = htmlContent.trim();
                 const isCompleteNotice = trimmed.startsWith('<div class="nx-notice') || 
                                          trimmed.includes('nx-notice-icon') ||
