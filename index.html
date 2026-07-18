@@ -259,7 +259,7 @@
         let jsonpTimeout = null;
         let isDataLoaded = false;
         let noticeCount = 0;
-        const totalNotices = 2; // Only top and bottom (center is modal)
+        const totalNotices = 3; // top, center, bottom
 
         // =============================================
         // Display Profile Data
@@ -314,10 +314,10 @@
             console.log('📡 Loading notices via JSONP...');
             noticeCount = 0;
             
-            // Load top and bottom notices (center is modal, handled separately)
+            // Load top, center, and bottom notices
             loadNotice('top');
+            loadNotice('center');
             loadNotice('bottom');
-            loadNotice('center'); // Modal
         }
 
         function loadNotice(position) {
@@ -348,43 +348,22 @@
         function handleNoticeData(data) {
             console.log('📦 Notice data received:', data);
             
-            // Find which position this notice belongs to
-            let targetPosition = null;
+            // Get the position from the data or use the script's position
+            let targetPosition = data && data.position ? data.position : null;
             
-            // Check script tags to find the position
-            const scripts = document.querySelectorAll('[id^="notice-script-"]');
-            for (const script of scripts) {
-                if (script.dataset.position) {
-                    if (data && data.position) {
-                        targetPosition = data.position;
-                    } else {
-                        // Fallback: use the first empty placeholder
-                        const positions = ['top', 'center', 'bottom'];
-                        for (const pos of positions) {
-                            const container = document.getElementById('notice-' + pos);
-                            if (container && container.className === 'notice-placeholder') {
-                                targetPosition = pos;
-                                break;
-                            }
-                        }
-                        if (!targetPosition) targetPosition = 'top';
-                    }
-                    break;
-                }
-            }
-            
+            // If no position in data, check the script tag
             if (!targetPosition) {
-                // Fallback: use first empty placeholder
-                const positions = ['top', 'center', 'bottom'];
-                for (const pos of positions) {
-                    const container = document.getElementById('notice-' + pos);
-                    if (container && container.className === 'notice-placeholder') {
-                        targetPosition = pos;
+                const scripts = document.querySelectorAll('[id^="notice-script-"]');
+                for (const script of scripts) {
+                    if (script.dataset.position) {
+                        targetPosition = script.dataset.position;
                         break;
                     }
                 }
-                if (!targetPosition) targetPosition = 'top';
             }
+            
+            // Fallback
+            if (!targetPosition) targetPosition = 'top';
             
             const container = document.getElementById('notice-' + targetPosition);
             if (!container) {
@@ -419,13 +398,14 @@
                     let typeClass = 'nx-notice-info';
                     let iconHtml = '<i class="fas fa-info-circle"></i>';
                     
-                    if (htmlContent.toLowerCase().includes('success')) {
+                    const lowerContent = htmlContent.toLowerCase();
+                    if (lowerContent.includes('success')) {
                         typeClass = 'nx-notice-success';
                         iconHtml = '<i class="fas fa-check-circle"></i>';
-                    } else if (htmlContent.toLowerCase().includes('warning')) {
+                    } else if (lowerContent.includes('warning')) {
                         typeClass = 'nx-notice-warning';
                         iconHtml = '<i class="fas fa-exclamation-triangle"></i>';
-                    } else if (htmlContent.toLowerCase().includes('error') || htmlContent.toLowerCase().includes('danger')) {
+                    } else if (lowerContent.includes('error') || lowerContent.includes('danger')) {
                         typeClass = 'nx-notice-danger';
                         iconHtml = '<i class="fas fa-exclamation-circle"></i>';
                     }
