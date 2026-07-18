@@ -264,8 +264,9 @@
     </style>
 </head>
 <body>
-    <div id="notice-top"></div>
-    
+    <!-- TOP NOTICE CONTAINER - Matches original page -->
+    <div class="nx-notice-ajax-container" data-position="top" data-post-id="60" style="display:none"></div>
+
     <div class="card">
         <div id="loading">
             <div class="spinner"></div>
@@ -274,8 +275,12 @@
         <div id="content"></div>
         <div id="cache-info" class="cache-info"></div>
     </div>
-    
-    <div id="notice-bottom"></div>
+
+    <!-- CENTER NOTICE CONTAINER - Matches original page -->
+    <div class="nx-notice-ajax-container" data-position="center" data-post-id="60" style="display:none"></div>
+
+    <!-- BOTTOM NOTICE CONTAINER - Matches original page -->
+    <div class="nx-notice-ajax-container" data-position="bottom" data-post-id="60" style="display:none"></div>
 
     <script>
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
@@ -327,16 +332,31 @@
 
         function loadNotices() {
             console.log('Loading notices...');
-            ['top', 'center', 'bottom'].forEach(function(position) {
-                const script = document.createElement('script');
-                script.src = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
+            var containers = document.querySelectorAll('.nx-notice-ajax-container');
+            
+            containers.forEach(function(container) {
+                var postId = container.getAttribute('data-post-id') || '0';
+                var position = container.getAttribute('data-position') || 'top';
+                
+                if (container.getAttribute('data-loaded') === '1') return;
+                container.setAttribute('data-loaded', '1');
+                
+                var script = document.createElement('script');
+                script.src = PROXY_URL + '?type=notices&post_id=' + postId + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
                 script.dataset.position = position;
+                script.dataset.containerId = 'container-' + position;
+                
+                script.onerror = function() {
+                    console.warn('Notice load failed for position:', position);
+                };
+                
                 document.head.appendChild(script);
+                console.log('Loading notice:', position);
             });
         }
 
         function handleNoticeData(data) {
-            console.log('Notice data:', data);
+            console.log('Notice data received:', data);
             
             if (!data || !data.success || !data.html) {
                 return;
@@ -344,26 +364,38 @@
             
             var html = data.html;
             
-            if (html.includes('modal')) {
+            // Find which container this notice belongs to
+            var containers = document.querySelectorAll('.nx-notice-ajax-container');
+            var targetContainer = null;
+            
+            // Find the first container that is still hidden (not loaded yet)
+            for (var i = 0; i < containers.length; i++) {
+                var container = containers[i];
+                if (container.style.display === 'none' || container.style.display === '') {
+                    targetContainer = container;
+                    break;
+                }
+            }
+            
+            if (!targetContainer) {
+                console.warn('No available container for notice');
+                return;
+            }
+            
+            // Check if this is a center/modal notice by looking at the HTML
+            if (html.includes('modal') || html.includes('nx-modal') || html.includes('overlay')) {
                 var overlay = document.createElement('div');
                 overlay.className = 'nx-modal-overlay nx-blur-bg';
                 overlay.innerHTML = html;
                 document.body.appendChild(overlay);
+                console.log('Center notice displayed as modal');
                 return;
             }
             
-            var container = document.getElementById('notice-top');
-            if (container && !container.innerHTML) {
-                container.innerHTML = html;
-                container.className = 'nx-notice-stack';
-                return;
-            }
-            
-            container = document.getElementById('notice-bottom');
-            if (container && !container.innerHTML) {
-                container.innerHTML = html;
-                container.className = 'nx-notice-stack';
-            }
+            // For top/bottom notices, insert into the container
+            targetContainer.innerHTML = html;
+            targetContainer.style.display = '';
+            console.log('Notice displayed in position:', targetContainer.getAttribute('data-position'));
         }
 
         function handleProfileData(data) {
@@ -379,6 +411,18 @@
             isDataLoaded = false;
             content.style.display = 'none';
             cacheInfo.innerHTML = '';
+            
+            // Reset all notice containers
+            document.querySelectorAll('.nx-notice-ajax-container').forEach(function(container) {
+                container.innerHTML = '';
+                container.style.display = 'none';
+                container.removeAttribute('data-loaded');
+            });
+            
+            // Remove any modal overlays
+            document.querySelectorAll('.nx-modal-overlay').forEach(function(el) {
+                el.remove();
+            });
             
             loading.style.display = 'block';
             loading.innerHTML = `
