@@ -93,20 +93,17 @@
         #content a:hover { border-bottom-color: #1e40af; }
 
         /* ============================================================
-           NORIELIX NOTICE SYSTEM — EXACTLY MATCHING THE HOME PAGE
+           NORIELIX NOTICE SYSTEM — EXACTLY MATCHING HOME PAGE
            ============================================================ */
-        .nx-notice-ajax-container {
-            max-width: 760px;
-            margin: 0 auto 16px;
-        }
-        
+        .notice-placeholder { display: none; }
+
         .nx-notice {
             display: flex;
             align-items: flex-start;
             gap: 14px;
             padding: 16px 20px;
             border-radius: 14px;
-            border: 1px solid var(--border-light, #e9eef2);
+            border: 1px solid #e9eef2;
             background: #ffffff;
             box-shadow: 0 8px 20px -6px rgba(0,20,40,0.08);
             font-size: 14px;
@@ -114,6 +111,7 @@
             color: #334155;
             position: relative;
             animation: nx-notice-in 0.3s ease;
+            margin-bottom: 16px;
         }
         @keyframes nx-notice-in {
             from { opacity: 0; transform: translateY(-6px); }
@@ -215,7 +213,6 @@
             .card { padding: 28px 20px; }
             #content h1 { font-size: 1.8rem; }
             .nx-notice { padding: 14px 16px; font-size: 13.5px; }
-            .nx-notice-ajax-container { max-width: 100%; }
         }
     </style>
 </head>
@@ -273,12 +270,12 @@
             }
             html += data.content;
             
-            // Add notice containers after content (matching home page style)
+            // Add notice placeholders
             html += `
                 <div id="notices-container">
-                    <div id="notice-top" class="nx-notice-ajax-container" data-position="top" data-post-id="${POST_ID}" style="display:none; max-width:100%;"></div>
-                    <div id="notice-center" class="nx-notice-ajax-container" data-position="center" data-post-id="${POST_ID}" style="display:none;"></div>
-                    <div id="notice-bottom" class="nx-notice-ajax-container" data-position="bottom" data-post-id="${POST_ID}" style="display:none; max-width:100%;"></div>
+                    <div id="notice-top" class="notice-placeholder"></div>
+                    <div id="notice-center" class="notice-placeholder"></div>
+                    <div id="notice-bottom" class="notice-placeholder"></div>
                 </div>
             `;
             
@@ -296,78 +293,146 @@
         }
 
         // =============================================
-        // Load Notices via AJAX (matching home page)
+        // Load Notices via JSONP
         // =============================================
         function loadNotices() {
-            console.log('📡 Loading notices via AJAX...');
+            console.log('📡 Loading notices via JSONP...');
             noticeCount = 0;
             
-            const containers = document.querySelectorAll('.nx-notice-ajax-container');
-            containers.forEach(function(container) {
-                loadNoticeViaAJAX(container);
+            const positions = ['top', 'center', 'bottom'];
+            positions.forEach(position => {
+                loadNotice(position);
             });
         }
 
-        function loadNoticeViaAJAX(container) {
-            const postId = container.getAttribute('data-post-id') || '0';
-            const position = container.getAttribute('data-position') || 'top';
+        function loadNotice(position) {
+            const url = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
             
-            // Guard against double-load
-            if (container.getAttribute('data-loaded') === '1') return;
-            container.setAttribute('data-loaded', '1');
+            const script = document.createElement('script');
+            script.id = 'notice-script-' + position;
+            script.src = url;
+            script.dataset.position = position;
             
-            const xhr = new XMLHttpRequest();
-            xhr.open('GET',
-                PROXY_URL + '?type=notices&post_id=' + encodeURIComponent(postId) + '&position=' + encodeURIComponent(position),
-                true);
-            xhr.timeout = 6000;
-            
-            xhr.onload = function() {
-                if (xhr.status !== 200) {
-                    console.warn('Notice API HTTP ' + xhr.status + ' for position:', position);
-                    checkNoticesComplete();
-                    return;
+            script.onerror = function() {
+                console.error('❌ Failed to load notice:', position);
+                const container = document.getElementById('notice-' + position);
+                if (container) {
+                    container.className = 'notice-placeholder';
+                    container.innerHTML = '';
                 }
-                var data;
-                try { data = JSON.parse(xhr.responseText); }
-                catch (e) { console.warn('Notice parse error:', e); checkNoticesComplete(); return; }
-                
-                if (!data.success || !data.html) {
-                    if (data.error) console.warn('Notice API error:', data.error);
-                    checkNoticesComplete();
-                    return; // no notices — container stays hidden
-                }
-                
-                // For center modal, insert into body (matching home page)
-                if (position === 'center') {
-                    var tmp = document.createElement('div');
-                    tmp.innerHTML = data.html;
-                    while (tmp.firstChild) {
-                        document.body.appendChild(tmp.firstChild);
+                checkNoticesComplete();
+            };
+            
+            document.head.appendChild(script);
+            console.log('📡 Loading notice:', position);
+        }
+
+        // =============================================
+        // JSONP Callback for Notices — FIXED
+        // =============================================
+        function handleNoticeData(data) {
+            console.log('📦 Notice data received:', data);
+            
+            // Find which position this notice belongs to
+            let targetPosition = null;
+            
+            // Check script tags to find the position
+            const scripts = document.querySelectorAll('[id^="notice-script-"]');
+            for (const script of scripts) {
+                if (script.dataset.position) {
+                    // Use data.position if available, otherwise use the script's position
+                    if (data && data.position) {
+                        targetPosition = data.position;
+                    } else {
+                        // Fallback: use the first empty placeholder
+                        const positions = ['top', 'center', 'bottom'];
+                        for (const pos of positions) {
+                            const container = document.getElementById('notice-' + pos);
+                            if (container && container.className === 'notice-placeholder') {
+                                targetPosition = pos;
+                                break;
+                            }
+                        }
+                        if (!targetPosition) targetPosition = 'top';
                     }
-                    // container stays hidden — it was just a data hook
-                } else {
-                    // Top / Bottom banner — inject directly
-                    container.innerHTML = data.html;
-                    container.style.display = '';
-                    // Remove the nx-notice-ajax-container class to avoid double-loading
-                    container.classList.remove('nx-notice-ajax-container');
+                    break;
                 }
+            }
+            
+            if (!targetPosition) {
+                // Fallback: use first empty placeholder
+                const positions = ['top', 'center', 'bottom'];
+                for (const pos of positions) {
+                    const container = document.getElementById('notice-' + pos);
+                    if (container && container.className === 'notice-placeholder') {
+                        targetPosition = pos;
+                        break;
+                    }
+                }
+                if (!targetPosition) targetPosition = 'top';
+            }
+            
+            const container = document.getElementById('notice-' + targetPosition);
+            if (!container) {
+                console.error('❌ Notice container not found for position:', targetPosition);
+                checkNoticesComplete();
+                return;
+            }
+            
+            let htmlContent = null;
+            if (data && data.success === true && data.html) {
+                htmlContent = data.html;
+            } else if (data && data.content) {
+                htmlContent = data.content;
+            } else if (data && data.notice) {
+                htmlContent = data.notice;
+            }
+            
+            if (htmlContent && htmlContent.trim().length > 0) {
+                // CRITICAL FIX: Check if the server already sent a complete nx-notice
+                const trimmed = htmlContent.trim();
+                const isCompleteNotice = trimmed.startsWith('<div class="nx-notice') || 
+                                         trimmed.includes('nx-notice-icon') ||
+                                         trimmed.includes('nx-notice-close');
                 
-                checkNoticesComplete();
-            };
+                if (isCompleteNotice) {
+                    // Server sent complete notice — inject directly
+                    container.innerHTML = htmlContent;
+                    container.className = '';
+                    console.log('✅ Complete nx-notice loaded (server-rendered):', targetPosition);
+                } else {
+                    // Server sent plain content — wrap it with nx-notice structure
+                    let typeClass = 'nx-notice-info';
+                    let iconHtml = '<i class="fas fa-info-circle"></i>';
+                    
+                    if (htmlContent.toLowerCase().includes('success')) {
+                        typeClass = 'nx-notice-success';
+                        iconHtml = '<i class="fas fa-check-circle"></i>';
+                    } else if (htmlContent.toLowerCase().includes('warning')) {
+                        typeClass = 'nx-notice-warning';
+                        iconHtml = '<i class="fas fa-exclamation-triangle"></i>';
+                    } else if (htmlContent.toLowerCase().includes('error') || htmlContent.toLowerCase().includes('danger')) {
+                        typeClass = 'nx-notice-danger';
+                        iconHtml = '<i class="fas fa-exclamation-circle"></i>';
+                    }
+                    
+                    container.innerHTML = `
+                        <div class="nx-notice ${typeClass}">
+                            <span class="nx-notice-icon">${iconHtml}</span>
+                            <div class="nx-notice-body">${htmlContent}</div>
+                            <button class="nx-notice-close" onclick="this.closest('.nx-notice').classList.add('nx-hide')" aria-label="Close notice">✕</button>
+                        </div>
+                    `;
+                    container.className = '';
+                    console.log('✅ nx-notice wrapped and loaded:', targetPosition);
+                }
+            } else {
+                container.className = 'notice-placeholder';
+                container.innerHTML = '';
+                console.log('ℹ️ No notice for:', targetPosition);
+            }
             
-            xhr.ontimeout = function() {
-                console.warn('Notice API timeout for position:', position);
-                checkNoticesComplete();
-            };
-            
-            xhr.onerror = function() {
-                console.warn('Notice API network error for position:', position);
-                checkNoticesComplete();
-            };
-            
-            xhr.send();
+            checkNoticesComplete();
         }
 
         function checkNoticesComplete() {
@@ -404,6 +469,7 @@
             `;
             
             document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
+            document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
             
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
