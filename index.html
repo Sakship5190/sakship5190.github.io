@@ -14,11 +14,8 @@
     <meta property="og:url" content="https://norielix.com/mahad">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="Norielix">
-    
-    <!-- Favicon from norielix.com -->
     <link rel="icon" href="https://www.norielix.com/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="https://www.norielix.com/favicon.ico" type="image/x-icon">
-    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -89,47 +86,144 @@
             transition: border-color 0.2s ease;
         }
         #content a:hover { border-bottom-color: #1e40af; }
+        #content .auto-tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem 1rem;
+            margin: 1.5rem 0;
+        }
+        #content .auto-tag-list .tag-item {
+            background: #eef2ff;
+            color: #1e40af;
+            padding: 0.4rem 1.2rem;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
         
-        /* ============================================================
-           NOTICE SYSTEM
-           ============================================================ */
-        .notice {
-            background: #f8fafc;
-            border-left: 4px solid #1e40af;
-            padding: 16px 20px;
-            margin: 16px 0;
-            border-radius: 4px;
+        .nx-notice-stack {
+            max-width: 760px;
+            margin: 0 auto 20px;
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .nx-notice {
             display: flex;
             align-items: flex-start;
-            gap: 12px;
-            animation: noticeIn 0.3s ease;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 14px;
+            border: 1px solid #e9eef2;
+            background: #ffffff;
+            box-shadow: 0 8px 20px -6px rgba(0,20,40,0.08);
+            font-size: 14px;
+            line-height: 1.55;
+            color: #334155;
+            position: relative;
+            animation: nx-notice-in 0.3s ease;
         }
-        @keyframes noticeIn {
-            from { opacity: 0; transform: translateY(-8px); }
+        @keyframes nx-notice-in {
+            from { opacity: 0; transform: translateY(-6px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .notice-top { border-left-color: #1e40af; }
-        .notice-center { border-left-color: #0891b2; }
-        .notice-bottom { border-left-color: #059669; }
-        .notice-icon { flex-shrink: 0; font-size: 1.2rem; margin-top: 2px; }
-        .notice-body { flex: 1; }
-        .notice-body p:last-child { margin-bottom: 0; }
-        .notice-close {
+        .nx-notice-icon { flex-shrink: 0; margin-top: 2px; font-size: 17px; }
+        .nx-notice-body { flex: 1; min-width: 0; }
+        .nx-notice-body p:last-child { margin-bottom: 0; }
+        .nx-notice-title { display: block; font-weight: 600; margin-bottom: 2px; color: #0b1e42; }
+        .nx-notice-close {
             flex-shrink: 0;
             background: transparent;
             border: none;
             color: #94a3b8;
+            font-size: 14px;
+            padding: 4px;
+            margin: -4px -4px -4px 0;
+            border-radius: 8px;
             cursor: pointer;
-            padding: 4px 8px;
-            font-size: 1.1rem;
-            transition: color 0.2s ease;
-            border-radius: 4px;
+            transition: all 0.2s ease;
+            line-height: 1;
         }
-        .notice-close:hover { 
-            color: #0b1e42; 
-            background: #e9eef2;
+        .nx-notice-close:hover { color: #0b1e42; background: #f9fafc; }
+        .nx-notice-info { border-left: 4px solid #3b82f6; }
+        .nx-notice-info .nx-notice-icon { color: #3b82f6; }
+        .nx-notice-success { border-left: 4px solid #16a34a; }
+        .nx-notice-success .nx-notice-icon { color: #16a34a; }
+        .nx-notice-warning { border-left: 4px solid #d97706; }
+        .nx-notice-warning .nx-notice-icon { color: #d97706; }
+        .nx-notice-danger { border-left: 4px solid #dc2626; }
+        .nx-notice-danger .nx-notice-icon { color: #dc2626; }
+        
+        .nx-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            background: rgba(0, 0, 0, 0.45);
+            animation: nx-overlay-in 0.25s ease;
         }
-        .notice-placeholder { display: none; }
+        .nx-modal-overlay.nx-blur-bg {
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        @keyframes nx-overlay-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .nx-modal-box {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.22);
+            max-width: 520px;
+            width: 100%;
+            overflow: hidden;
+            animation: nx-modal-slide-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes nx-modal-slide-in {
+            from { opacity: 0; transform: scale(0.88) translateY(16px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .nx-modal-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 18px 20px 14px;
+            border-bottom: 1px solid #e9eef2;
+        }
+        .nx-modal-icon { font-size: 20px; flex-shrink: 0; }
+        .nx-modal-title { flex: 1; font-size: 16px; font-weight: 700; color: #0b1e42; }
+        .nx-modal-close {
+            flex-shrink: 0;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 16px;
+            padding: 6px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            line-height: 1;
+        }
+        .nx-modal-close:hover { color: #0b1e42; background: #f9fafc; }
+        .nx-modal-body {
+            padding: 20px;
+            font-size: 14.5px;
+            line-height: 1.65;
+            color: #334155;
+        }
+        .nx-modal-body p:last-child { margin-bottom: 0; }
+        .nx-modal-box.nx-notice-info { border-top: 4px solid #3b82f6; }
+        .nx-modal-box.nx-notice-info .nx-modal-icon { color: #3b82f6; }
+        .nx-modal-box.nx-notice-success { border-top: 4px solid #16a34a; }
+        .nx-modal-box.nx-notice-success .nx-modal-icon { color: #16a34a; }
+        .nx-modal-box.nx-notice-warning { border-top: 4px solid #d97706; }
+        .nx-modal-box.nx-notice-warning .nx-modal-icon { color: #d97706; }
+        .nx-modal-box.nx-notice-danger { border-top: 4px solid #dc2626; }
+        .nx-modal-box.nx-notice-danger .nx-modal-icon { color: #dc2626; }
         
         .error-container {
             text-align: center;
@@ -161,11 +255,17 @@
             body { padding: 24px 16px; }
             .card { padding: 28px 20px; }
             #content h1 { font-size: 1.8rem; }
-            .notice { padding: 12px 16px; font-size: 14px; }
+            .nx-notice-stack { padding: 0 16px; }
+            .nx-notice { padding: 14px 16px; gap: 10px; font-size: 13.5px; }
+            .nx-modal-box { border-radius: 16px; }
+            .nx-modal-header { padding: 14px 16px 12px; }
+            .nx-modal-body { padding: 16px; }
         }
     </style>
 </head>
 <body>
+    <div class="nx-notice-stack" id="notice-top-container"></div>
+    
     <div class="card">
         <div id="loading">
             <div class="spinner"></div>
@@ -174,22 +274,17 @@
         <div id="content"></div>
         <div id="cache-info" class="cache-info"></div>
     </div>
+    
+    <div class="nx-notice-stack" id="notice-bottom-container"></div>
 
     <script>
-        // =============================================
-        // CONFIGURATION
-        // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
         const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
         let noticeCount = 0;
         const totalNotices = 3;
-        let noticesLoaded = {};
 
-        // =============================================
-        // Display Profile Data
-        // =============================================
         function displayProfile(data) {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
@@ -200,7 +295,7 @@
                     <div class="error-container">
                         <div class="icon">⚠️</div>
                         <h3>Invalid data received</h3>
-                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                        <button class="retry-btn" onclick="loadProfile()">Try Again</button>
                     </div>
                 `;
                 loading.style.display = 'block';
@@ -220,15 +315,6 @@
             }
             html += data.content;
             
-            // Add notice placeholders
-            html += `
-                <div id="notices-container">
-                    <div id="notice-top" class="notice-placeholder"></div>
-                    <div id="notice-center" class="notice-placeholder"></div>
-                    <div id="notice-bottom" class="notice-placeholder"></div>
-                </div>
-            `;
-            
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
@@ -236,19 +322,14 @@
             cacheInfo.innerHTML = '<!-- Loaded from Redis RAM Cache! (Key: page_cache_660ff62e3fd16dbc308f23ae768ca2b1) -->';
             
             isDataLoaded = true;
-            console.log('✅ Profile displayed');
+            console.log('Profile displayed');
             
-            // Load notices
             loadNotices();
         }
 
-        // =============================================
-        // Load Notices
-        // =============================================
         function loadNotices() {
-            console.log('📡 Loading notices...');
+            console.log('Loading notices...');
             noticeCount = 0;
-            noticesLoaded = {};
             
             const positions = ['top', 'center', 'bottom'];
             positions.forEach(position => {
@@ -265,107 +346,80 @@
             script.dataset.position = position;
             
             script.onerror = function() {
-                console.error('❌ Failed to load notice:', position);
-                const container = document.getElementById('notice-' + position);
-                if (container) {
-                    container.innerHTML = `<div class="notice notice-${position}"><span class="notice-icon">⚠️</span><div class="notice-body">Could not load notice</div></div>`;
-                    container.className = 'notice notice-' + position;
-                }
+                console.error('Failed to load notice:', position);
                 checkNoticesComplete();
             };
             
             document.head.appendChild(script);
-            console.log('📡 Loading notice:', position);
+            console.log('Loading notice:', position);
         }
 
-        // =============================================
-        // JSONP Callback for Notices
-        // =============================================
         function handleNoticeData(data) {
-            console.log('📦 Notice data received:', data);
+            console.log('Notice data received:', data);
             
-            // The API returns: {"success":true,"html":"<div class='notice'>...</div>"}
-            // Or: {"error":"No notice found"}
-            
-            // Find which position this notice belongs to
-            const positions = ['top', 'center', 'bottom'];
-            let targetPosition = null;
-            
-            // Find the first empty container
-            for (const pos of positions) {
-                const container = document.getElementById('notice-' + pos);
-                if (container && container.className === 'notice-placeholder') {
-                    targetPosition = pos;
-                    break;
-                }
-            }
-            
-            // If all are filled, use the first one that's still a placeholder
-            if (!targetPosition) {
-                for (const pos of positions) {
-                    const container = document.getElementById('notice-' + pos);
-                    if (container && container.className === 'notice-placeholder') {
-                        targetPosition = pos;
-                        break;
-                    }
-                }
-            }
-            
-            // If still no target, use top
-            if (!targetPosition) {
-                targetPosition = 'top';
-            }
-            
-            const container = document.getElementById('notice-' + targetPosition);
-            
-            if (!container) {
-                console.error('❌ Notice container not found for position:', targetPosition);
-                return;
-            }
-            
-            // Check if the response has an error
-            if (data && data.error) {
-                console.log('ℹ️ No notice for', targetPosition, ':', data.error);
-                container.className = 'notice-placeholder';
-                container.innerHTML = '';
+            if (!data || data.error) {
+                console.log('No notice available');
                 checkNoticesComplete();
                 return;
             }
             
-            // Check if the response has HTML content
             let htmlContent = null;
-            if (data && data.success === true && data.html) {
+            let noticeType = 'info';
+            
+            if (data.success === true && data.html) {
                 htmlContent = data.html;
-            } else if (data && data.content) {
+            } else if (data.content) {
                 htmlContent = data.content;
-            } else if (data && data.notice) {
+            } else if (data.notice) {
                 htmlContent = data.notice;
             }
             
             if (htmlContent && htmlContent.trim().length > 0) {
-                // Get the icon based on position
-                const icons = {
-                    'top': '📢',
-                    'center': 'ℹ️',
-                    'bottom': '📌'
-                };
-                const icon = icons[targetPosition] || '📢';
+                const containerId = htmlContent.includes('modal') ? 'center' : 
+                                   (document.getElementById('notice-top-container').children.length === 0 ? 'top' : 'bottom');
                 
-                // Build the notice HTML with close button
-                container.innerHTML = `
-                    <div class="notice notice-${targetPosition}">
-                        <span class="notice-icon">${icon}</span>
-                        <div class="notice-body">${htmlContent}</div>
-                        <button class="notice-close" onclick="this.closest('.notice').style.display='none'" aria-label="Close notice">✕</button>
-                    </div>
-                `;
-                container.className = ''; // Remove placeholder class
-                console.log('✅ Notice loaded:', targetPosition);
-            } else {
-                // No content - hide this notice
-                container.className = 'notice-placeholder';
-                container.innerHTML = '';
-                console.log('ℹ️ No notice for:', targetPosition);
+                let container;
+                if (containerId === 'center') {
+                    const overlay = document.createElement('div');
+                    overlay.className = 'nx-modal-overlay nx-blur-bg';
+                    overlay.innerHTML = htmlContent;
+                    document.body.appendChild(overlay);
+                    return;
+                } else {
+                    container = document.getElementById('notice-' + containerId + '-container');
+                    if (!container) {
+                        container = document.getElementById('notice-top-container');
+                    }
+                }
+                
+                if (container) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'nx-notice nx-notice-info';
+                    
+                    const iconMap = {
+                        'top': '📢',
+                        'center': 'ℹ️',
+                        'bottom': '📌'
+                    };
+                    const icon = iconMap[containerId] || '📢';
+                    
+                    wrapper.innerHTML = `
+                        <span class="nx-notice-icon">${icon}</span>
+                        <div class="nx-notice-body">${htmlContent}</div>
+                        <button class="nx-notice-close" onclick="this.closest('.nx-notice').remove()">✕</button>
+                    `;
+                    
+                    if (htmlContent.includes('success') || htmlContent.includes('Success')) {
+                        wrapper.className = 'nx-notice nx-notice-success';
+                    } else if (htmlContent.includes('warning') || htmlContent.includes('Warning')) {
+                        wrapper.className = 'nx-notice nx-notice-warning';
+                    } else if (htmlContent.includes('error') || htmlContent.includes('Error') || htmlContent.includes('danger')) {
+                        wrapper.className = 'nx-notice nx-notice-danger';
+                    }
+                    
+                    container.appendChild(wrapper);
+                    console.log('Notice displayed in:', containerId);
+                }
             }
             
             checkNoticesComplete();
@@ -374,21 +428,15 @@
         function checkNoticesComplete() {
             noticeCount++;
             if (noticeCount >= totalNotices) {
-                console.log('✅ All notices processed');
+                console.log('All notices processed');
             }
         }
 
-        // =============================================
-        // JSONP Callback Handler for Profile
-        // =============================================
         function handleProfileData(data) {
-            console.log('📦 Profile JSONP callback received');
+            console.log('Profile JSONP callback received');
             displayProfile(data);
         }
 
-        // =============================================
-        // Load Profile via JSONP
-        // =============================================
         function loadProfile() {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
@@ -404,7 +452,6 @@
                 <div>Loading profile</div>
             `;
             
-            // Remove old scripts
             document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
             document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
             
@@ -427,7 +474,7 @@
                         <div class="icon">❌</div>
                         <h3>Failed to load profile</h3>
                         <p>Please check your connection and try again</p>
-                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                        <button class="retry-btn" onclick="loadProfile()">Try Again</button>
                     </div>
                 `;
                 loading.style.display = 'block';
@@ -440,7 +487,7 @@
                             <div class="icon">⏱️</div>
                             <h3>Request timed out</h3>
                             <p>Please check your connection and try again</p>
-                            <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                            <button class="retry-btn" onclick="loadProfile()">Try Again</button>
                         </div>
                     `;
                     loading.style.display = 'block';
@@ -448,12 +495,9 @@
             }, 10000);
             
             document.head.appendChild(script);
-            console.log('📡 Profile JSONP request sent');
+            console.log('Profile JSONP request sent');
         }
 
-        // =============================================
-        // Utility Functions
-        // =============================================
         function escapeHtml(unsafe) {
             if (!unsafe) return '';
             return unsafe
@@ -464,9 +508,6 @@
                 .replace(/'/g, "&#039;");
         }
 
-        // =============================================
-        // Start
-        // =============================================
         document.addEventListener('DOMContentLoaded', loadProfile);
     </script>
 </body>
