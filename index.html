@@ -93,7 +93,7 @@
         #content a:hover { border-bottom-color: #1e40af; }
         
         /* ============================================================
-           NOTICE SYSTEM — EXACTLY MATCHING ORIGINAL
+           NOTICE SYSTEM — EXACTLY MATCHING THE ORIGINAL DISPLAY
            ============================================================ */
         .notice {
             background: #f8fafc;
@@ -285,8 +285,8 @@
                 console.error('❌ Failed to load notice:', position);
                 const container = document.getElementById('notice-' + position);
                 if (container) {
-                    container.innerHTML = `<div class="notice notice-${position}"><span class="notice-icon"><i class="fas fa-exclamation-circle"></i></span><div class="notice-body">Could not load notice</div></div>`;
-                    container.className = 'notice notice-' + position;
+                    container.className = 'notice-placeholder';
+                    container.innerHTML = '';
                 }
                 checkNoticesComplete();
             };
@@ -296,39 +296,60 @@
         }
 
         // =============================================
-        // JSONP Callback for Notices
+        // JSONP Callback for Notices — FIXED VERSION
         // =============================================
         function handleNoticeData(data) {
             console.log('📦 Notice data received:', data);
             
-            // Find target position (first empty placeholder)
-            const positions = ['top', 'center', 'bottom'];
+            // Find which position this notice belongs to
+            // We need to match the position from the script tag
             let targetPosition = null;
             
-            for (const pos of positions) {
-                const container = document.getElementById('notice-' + pos);
-                if (container && container.className === 'notice-placeholder') {
-                    targetPosition = pos;
+            // Check if we have a position from the script tag
+            const scripts = document.querySelectorAll('[id^="notice-script-"]');
+            for (const script of scripts) {
+                if (script.dataset.position) {
+                    // Check if this script is the one that just loaded
+                    // We'll use the data to infer position
+                    if (data && data.position) {
+                        targetPosition = data.position;
+                    } else {
+                        // Fallback: use the first empty placeholder
+                        const positions = ['top', 'center', 'bottom'];
+                        for (const pos of positions) {
+                            const container = document.getElementById('notice-' + pos);
+                            if (container && container.className === 'notice-placeholder') {
+                                targetPosition = pos;
+                                break;
+                            }
+                        }
+                        if (!targetPosition) targetPosition = 'top';
+                    }
                     break;
                 }
             }
             
-            if (!targetPosition) targetPosition = 'top';
+            if (!targetPosition) {
+                // Fallback: use first empty placeholder
+                const positions = ['top', 'center', 'bottom'];
+                for (const pos of positions) {
+                    const container = document.getElementById('notice-' + pos);
+                    if (container && container.className === 'notice-placeholder') {
+                        targetPosition = pos;
+                        break;
+                    }
+                }
+                if (!targetPosition) targetPosition = 'top';
+            }
             
             const container = document.getElementById('notice-' + targetPosition);
             if (!container) {
                 console.error('❌ Notice container not found for position:', targetPosition);
-                return;
-            }
-            
-            if (data && data.error) {
-                console.log('ℹ️ No notice for', targetPosition, ':', data.error);
-                container.className = 'notice-placeholder';
-                container.innerHTML = '';
                 checkNoticesComplete();
                 return;
             }
             
+            // CRITICAL FIX: Check if the server returned HTML that already contains the full notice
             let htmlContent = null;
             if (data && data.success === true && data.html) {
                 htmlContent = data.html;
@@ -338,28 +359,50 @@
                 htmlContent = data.notice;
             }
             
+            // If we have content AND it already looks like a complete notice (contains notice class),
+            // render it as-is. Otherwise, build the wrapper.
             if (htmlContent && htmlContent.trim().length > 0) {
-                const positionClass = 'notice-' + targetPosition;
+                // Check if the content already has the notice structure
+                const trimmed = htmlContent.trim();
+                const isCompleteNotice = trimmed.startsWith('<div class="notice') || 
+                                         trimmed.startsWith('<div class="nx-notice') ||
+                                         trimmed.includes('notice-icon') ||
+                                         trimmed.includes('notice-close');
                 
-                // Detect notice type for icon
-                let iconHtml = '<i class="fas fa-info-circle"></i>';
-                if (htmlContent.includes('notice-success') || htmlContent.includes('success')) {
-                    iconHtml = '<i class="fas fa-check-circle"></i>';
-                } else if (htmlContent.includes('notice-warning') || htmlContent.includes('warning')) {
-                    iconHtml = '<i class="fas fa-exclamation-triangle"></i>';
-                } else if (htmlContent.includes('notice-danger') || htmlContent.includes('danger') || htmlContent.includes('error')) {
-                    iconHtml = '<i class="fas fa-exclamation-circle"></i>';
+                if (isCompleteNotice) {
+                    // The server already sent a complete notice with icon and close button
+                    // Just inject it directly without adding anything extra
+                    container.innerHTML = htmlContent;
+                    container.className = ''; // Remove placeholder class
+                    console.log('✅ Complete notice loaded (server-rendered):', targetPosition);
+                } else {
+                    // The server sent plain content, we need to wrap it
+                    const positionClass = 'notice-' + targetPosition;
+                    
+                    // Detect notice type for icon
+                    let iconHtml = '<i class="fas fa-info-circle"></i>';
+                    let typeClass = 'notice-info';
+                    if (htmlContent.includes('success') || htmlContent.includes('Success')) {
+                        iconHtml = '<i class="fas fa-check-circle"></i>';
+                        typeClass = 'notice-success';
+                    } else if (htmlContent.includes('warning') || htmlContent.includes('Warning')) {
+                        iconHtml = '<i class="fas fa-exclamation-triangle"></i>';
+                        typeClass = 'notice-warning';
+                    } else if (htmlContent.includes('danger') || htmlContent.includes('error') || htmlContent.includes('Error')) {
+                        iconHtml = '<i class="fas fa-exclamation-circle"></i>';
+                        typeClass = 'notice-danger';
+                    }
+                    
+                    container.innerHTML = `
+                        <div class="notice ${positionClass} ${typeClass}">
+                            <span class="notice-icon">${iconHtml}</span>
+                            <div class="notice-body">${htmlContent}</div>
+                            <button class="notice-close" onclick="this.closest('.notice').style.display='none'" aria-label="Close notice">✕</button>
+                        </div>
+                    `;
+                    container.className = '';
+                    console.log('✅ Notice wrapped and loaded:', targetPosition);
                 }
-                
-                container.innerHTML = `
-                    <div class="notice ${positionClass}">
-                        <span class="notice-icon">${iconHtml}</span>
-                        <div class="notice-body">${htmlContent}</div>
-                        <button class="notice-close" onclick="this.closest('.notice').style.display='none'" aria-label="Close notice">✕</button>
-                    </div>
-                `;
-                container.className = '';
-                console.log('✅ Notice loaded:', targetPosition);
             } else {
                 container.className = 'notice-placeholder';
                 container.innerHTML = '';
