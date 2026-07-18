@@ -91,7 +91,7 @@
         #content a:hover { border-bottom-color: #1e40af; }
         
         /* ============================================================
-           NOTICE SYSTEM
+           NOTICE SYSTEM — EXACT STYLING FROM ORIGINAL PAGE
            ============================================================ */
         .notice {
             background: #f8fafc;
@@ -108,9 +108,20 @@
             from { opacity: 0; transform: translateY(-8px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .notice-top { border-left-color: #1e40af; }
-        .notice-center { border-left-color: #0891b2; }
-        .notice-bottom { border-left-color: #059669; }
+        /* Position-based left border colors (as in original) */
+        .notice-top { border-left-color: #1e40af; }      /* info */
+        .notice-center { border-left-color: #0891b2; }   /* info (cyan) */
+        .notice-bottom { border-left-color: #059669; }   /* success (green) */
+        /* Type-based styling – overrides position if both are present */
+        .notice-info { border-left-color: #1e40af; }
+        .notice-info .notice-icon { color: #1e40af; }
+        .notice-success { border-left-color: #059669; }
+        .notice-success .notice-icon { color: #059669; }
+        .notice-warning { border-left-color: #d97706; }
+        .notice-warning .notice-icon { color: #d97706; }
+        .notice-danger { border-left-color: #dc2626; }
+        .notice-danger .notice-icon { color: #dc2626; }
+        
         .notice-icon { flex-shrink: 0; font-size: 1.2rem; margin-top: 2px; }
         .notice-body { flex: 1; }
         .notice-body p:last-child { margin-bottom: 0; }
@@ -185,7 +196,6 @@
         let isDataLoaded = false;
         let noticeCount = 0;
         const totalNotices = 3;
-        let noticesLoaded = {};
 
         // =============================================
         // Display Profile Data
@@ -248,7 +258,6 @@
         function loadNotices() {
             console.log('📡 Loading notices...');
             noticeCount = 0;
-            noticesLoaded = {};
             
             const positions = ['top', 'center', 'bottom'];
             positions.forEach(position => {
@@ -284,14 +293,10 @@
         function handleNoticeData(data) {
             console.log('📦 Notice data received:', data);
             
-            // The API returns: {"success":true,"html":"<div class='notice'>...</div>"}
-            // Or: {"error":"No notice found"}
-            
-            // Find which position this notice belongs to
+            // Find target position (first empty placeholder)
             const positions = ['top', 'center', 'bottom'];
             let targetPosition = null;
             
-            // Find the first empty container
             for (const pos of positions) {
                 const container = document.getElementById('notice-' + pos);
                 if (container && container.className === 'notice-placeholder') {
@@ -300,30 +305,16 @@
                 }
             }
             
-            // If all are filled, use the first one that's still a placeholder
-            if (!targetPosition) {
-                for (const pos of positions) {
-                    const container = document.getElementById('notice-' + pos);
-                    if (container && container.className === 'notice-placeholder') {
-                        targetPosition = pos;
-                        break;
-                    }
-                }
-            }
-            
-            // If still no target, use top
-            if (!targetPosition) {
-                targetPosition = 'top';
-            }
+            // Fallback: if all filled, use top
+            if (!targetPosition) targetPosition = 'top';
             
             const container = document.getElementById('notice-' + targetPosition);
-            
             if (!container) {
                 console.error('❌ Notice container not found for position:', targetPosition);
                 return;
             }
             
-            // Check if the response has an error
+            // Check for error
             if (data && data.error) {
                 console.log('ℹ️ No notice for', targetPosition, ':', data.error);
                 container.className = 'notice-placeholder';
@@ -332,7 +323,7 @@
                 return;
             }
             
-            // Check if the response has HTML content
+            // Extract HTML content
             let htmlContent = null;
             if (data && data.success === true && data.html) {
                 htmlContent = data.html;
@@ -343,7 +334,18 @@
             }
             
             if (htmlContent && htmlContent.trim().length > 0) {
-                // Get the icon based on position
+                // Determine notice type from content (look for class names)
+                let typeClass = '';
+                if (htmlContent.includes('notice-info')) typeClass = 'notice-info';
+                else if (htmlContent.includes('notice-success')) typeClass = 'notice-success';
+                else if (htmlContent.includes('notice-warning')) typeClass = 'notice-warning';
+                else if (htmlContent.includes('notice-danger')) typeClass = 'notice-danger';
+                else {
+                    // Fallback: use position-based styling
+                    typeClass = 'notice-' + targetPosition;
+                }
+                
+                // Icon mapping (consistent with original)
                 const icons = {
                     'top': '📢',
                     'center': 'ℹ️',
@@ -351,16 +353,16 @@
                 };
                 const icon = icons[targetPosition] || '📢';
                 
-                // Build the notice HTML with close button
+                // Build the notice with the proper styling
                 container.innerHTML = `
-                    <div class="notice notice-${targetPosition}">
+                    <div class="notice ${typeClass}">
                         <span class="notice-icon">${icon}</span>
                         <div class="notice-body">${htmlContent}</div>
                         <button class="notice-close" onclick="this.closest('.notice').style.display='none'" aria-label="Close notice">✕</button>
                     </div>
                 `;
-                container.className = ''; // Remove placeholder class
-                console.log('✅ Notice loaded:', targetPosition);
+                container.className = ''; // Remove placeholder
+                console.log('✅ Notice loaded:', targetPosition, 'type:', typeClass);
             } else {
                 // No content - hide this notice
                 container.className = 'notice-placeholder';
