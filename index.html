@@ -2,9 +2,23 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>Mohammad Mahad — Founder, Norielix</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
+    <title>About Mohammad Mahad | Founder, Norielix | Norielix</title>
+    <meta name="description" content="Mohammad Mahad is the Founder of Norielix, a unified digital ecosystem integrating cloud services, enterprise IT, and secure web infrastructure. He combines advanced technologies with robust engineering practices to build scalable, automated, and intelligently governed platforms focused on operational reliability.">
+    <meta name="keywords" content="Mohammad Mahad, Norielix, Founder of Norielix, Norielix Cloud Services, NCS, enterprise web infrastructure, cloud hosting platforms, unified digital ecosystem, web security,">
+    <meta name="robots" content="index,follow">
+    <meta name="googlebot" content="index, follow">
+    <link rel="canonical" href="https://norielix.com/mahad">
+    <meta property="og:title" content="About Mohammad Mahad | Founder, Norielix">
+    <meta property="og:description" content="Mohammad Mahad is the Founder of Norielix, a unified digital ecosystem integrating cloud services, enterprise IT, and secure web infrastructure. He combines advanced technologies with robust engineering practices to build scalable, automated, and intelligently governed platforms focused on operational reliability.">
+    <meta property="og:url" content="https://norielix.com/mahad">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Norielix">
+    
+    <!-- Favicon from norielix.com -->
+    <link rel="icon" href="https://www.norielix.com/favicon.ico" type="image/x-icon">
+    <link rel="shortcut icon" href="https://www.norielix.com/favicon.ico" type="image/x-icon">
+    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -75,6 +89,16 @@
             transition: border-color 0.2s ease;
         }
         #content a:hover { border-bottom-color: #1e40af; }
+        .notice {
+            background: #f8fafc;
+            border-left: 4px solid #1e40af;
+            padding: 16px 20px;
+            margin: 16px 0;
+            border-radius: 4px;
+        }
+        .notice-top { border-left-color: #1e40af; }
+        .notice-center { border-left-color: #0891b2; }
+        .notice-bottom { border-left-color: #059669; }
         .error-container {
             text-align: center;
             padding: 50px 20px;
@@ -93,6 +117,14 @@
             cursor: pointer;
         }
         .retry-btn:hover { background: #1e3a8a; }
+        .cache-info {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e9eef2;
+        }
         @media (max-width: 640px) {
             body { padding: 24px 16px; }
             .card { padding: 28px 20px; }
@@ -107,15 +139,20 @@
             <div>Loading profile</div>
         </div>
         <div id="content"></div>
+        <div id="cache-info" class="cache-info"></div>
     </div>
 
     <script>
         // =============================================
-        // PERMANENT SOLUTION: JSONP (No CORS, No Limits)
+        // CONFIGURATION
         // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
+        const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
+        let loadCount = 0;
+        let noticeCount = 0;
+        const totalNotices = 3;
 
         // =============================================
         // Display Profile Data
@@ -123,6 +160,7 @@
         function displayProfile(data) {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
+            const cacheInfo = document.getElementById('cache-info');
             
             if (!data || !data.title || !data.content) {
                 loading.innerHTML = `
@@ -136,36 +174,134 @@
                 return;
             }
             
-            // Clear timeout since we got data
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
                 jsonpTimeout = null;
             }
             
-            // Update page title
-            document.title = data.title + ' | Norielix';
+            document.title = data.title + ' | Founder, Norielix | Norielix';
             
-            // Build HTML
             let html = `<h1>${escapeHtml(data.title)}</h1>`;
             if (data.image) {
                 html += `<img src="${escapeHtml(data.image)}" alt="${escapeHtml(data.title)}" loading="lazy">`;
             }
             html += data.content;
             
-            // Display content
+            // Add placeholder for notices
+            html += `
+                <div id="notices-container">
+                    <div id="notice-top"></div>
+                    <div id="notice-center"></div>
+                    <div id="notice-bottom"></div>
+                </div>
+            `;
+            
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
             
+            // Show cache info
+            cacheInfo.innerHTML = '<!-- Loaded from Redis RAM Cache! (Key: page_cache_660ff62e3fd16dbc308f23ae768ca2b1) -->';
+            
             isDataLoaded = true;
-            console.log('✅ Profile displayed successfully');
+            console.log('✅ Profile displayed');
+            
+            // Load notices
+            loadNotices();
         }
 
         // =============================================
-        // JSONP Callback Handler
+        // Load Notices
+        // =============================================
+        function loadNotices() {
+            console.log('📡 Loading notices...');
+            noticeCount = 0;
+            
+            const positions = ['top', 'center', 'bottom'];
+            positions.forEach(position => {
+                loadNotice(position);
+            });
+        }
+
+        function loadNotice(position) {
+            const url = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
+            
+            const script = document.createElement('script');
+            script.id = 'notice-script-' + position;
+            script.src = url;
+            script.dataset.position = position;
+            
+            script.onerror = function() {
+                console.error('❌ Failed to load notice:', position);
+                const container = document.getElementById('notice-' + position);
+                if (container) {
+                    container.innerHTML = `<div class="notice" style="border-left-color: #dc2626;">⚠️ Could not load notice</div>`;
+                }
+                checkNoticesComplete();
+            };
+            
+            document.head.appendChild(script);
+            console.log('📡 Loading notice:', position);
+        }
+
+        // =============================================
+        // JSONP Callback for Notices
+        // =============================================
+        function handleNoticeData(data) {
+            const positions = ['top', 'center', 'bottom'];
+            let targetPosition = null;
+            
+            for (const pos of positions) {
+                const container = document.getElementById('notice-' + pos);
+                if (container && !container.hasChildNodes()) {
+                    targetPosition = pos;
+                    break;
+                }
+            }
+            
+            if (!targetPosition) {
+                const container = document.getElementById('notice-top');
+                if (container && !container.hasChildNodes()) {
+                    targetPosition = 'top';
+                } else {
+                    targetPosition = 'center';
+                }
+            }
+            
+            const container = document.getElementById('notice-' + targetPosition);
+            
+            if (!container) {
+                console.error('❌ Notice container not found');
+                return;
+            }
+            
+            if (data && data.content) {
+                container.innerHTML = `<div class="notice notice-${targetPosition}">${data.content}</div>`;
+                console.log('✅ Notice loaded:', targetPosition);
+            } else if (data && data.notice) {
+                container.innerHTML = `<div class="notice notice-${targetPosition}">${data.notice}</div>`;
+                console.log('✅ Notice loaded:', targetPosition);
+            } else {
+                container.innerHTML = '';
+                console.log('ℹ️ No notice for:', targetPosition);
+            }
+            
+            checkNoticesComplete();
+        }
+
+        function checkNoticesComplete() {
+            noticeCount++;
+            if (noticeCount >= totalNotices) {
+                console.log('✅ All notices loaded');
+                // All notices are loaded
+            }
+        }
+
+        // =============================================
+        // JSONP Callback Handler for Profile
         // =============================================
         function handleProfileData(data) {
-            console.log('📦 JSONP callback received');
+            console.log('📦 Profile JSONP callback received');
             displayProfile(data);
         }
 
@@ -175,38 +311,31 @@
         function loadProfile() {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
+            const cacheInfo = document.getElementById('cache-info');
             
-            // Reset state
             isDataLoaded = false;
             content.style.display = 'none';
+            cacheInfo.innerHTML = '';
             
-            // Show loading
             loading.style.display = 'block';
             loading.innerHTML = `
                 <div class="spinner"></div>
                 <div>Loading profile</div>
             `;
             
-            // Remove old script if it exists
-            const oldScript = document.getElementById('jsonp-script');
-            if (oldScript) {
-                oldScript.remove();
-            }
+            document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
+            document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
             
-            // Clear any existing timeout
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
                 jsonpTimeout = null;
             }
             
-            // Create JSONP script
             const script = document.createElement('script');
             script.id = 'jsonp-script';
             script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
             
-            // Error handling for script loading
             script.onerror = function() {
-                console.error('❌ JSONP script failed to load');
                 if (jsonpTimeout) {
                     clearTimeout(jsonpTimeout);
                     jsonpTimeout = null;
@@ -222,10 +351,8 @@
                 loading.style.display = 'block';
             };
             
-            // Set timeout (10 seconds)
             jsonpTimeout = setTimeout(function() {
                 if (!isDataLoaded) {
-                    console.error('⏱️ JSONP request timed out');
                     loading.innerHTML = `
                         <div class="error-container">
                             <div class="icon">⏱️</div>
@@ -238,9 +365,8 @@
                 }
             }, 10000);
             
-            // Add script to page
             document.head.appendChild(script);
-            console.log('📡 JSONP request sent to:', script.src);
+            console.log('📡 Profile JSONP request sent');
         }
 
         // =============================================
