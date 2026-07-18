@@ -114,13 +114,13 @@
         // PERMANENT SOLUTION: JSONP (No CORS, No Limits)
         // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
-        
+        let jsonpTimeout = null;
+        let isDataLoaded = false;
+
         // =============================================
-        // JSONP Handler
+        // Display Profile Data
         // =============================================
-        function handleProfileData(data) {
-            console.log('✅ Profile data received via JSONP');
-            
+        function displayProfile(data) {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
             
@@ -132,32 +132,56 @@
                         <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
                     </div>
                 `;
+                loading.style.display = 'block';
                 return;
             }
             
+            // Clear timeout since we got data
+            if (jsonpTimeout) {
+                clearTimeout(jsonpTimeout);
+                jsonpTimeout = null;
+            }
+            
+            // Update page title
             document.title = data.title + ' | Norielix';
             
+            // Build HTML
             let html = `<h1>${escapeHtml(data.title)}</h1>`;
             if (data.image) {
                 html += `<img src="${escapeHtml(data.image)}" alt="${escapeHtml(data.title)}" loading="lazy">`;
             }
             html += data.content;
             
+            // Display content
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
             
+            isDataLoaded = true;
             console.log('✅ Profile displayed successfully');
         }
-        
+
+        // =============================================
+        // JSONP Callback Handler
+        // =============================================
+        function handleProfileData(data) {
+            console.log('📦 JSONP callback received');
+            displayProfile(data);
+        }
+
         // =============================================
         // Load Profile via JSONP
         // =============================================
         function loadProfile() {
             const loading = document.getElementById('loading');
+            const content = document.getElementById('content');
             
+            // Reset state
+            isDataLoaded = false;
+            content.style.display = 'none';
+            
+            // Show loading
             loading.style.display = 'block';
-            document.getElementById('content').style.display = 'none';
             loading.innerHTML = `
                 <div class="spinner"></div>
                 <div>Loading profile</div>
@@ -165,50 +189,60 @@
             
             // Remove old script if it exists
             const oldScript = document.getElementById('jsonp-script');
-            if (oldScript) oldScript.remove();
+            if (oldScript) {
+                oldScript.remove();
+            }
+            
+            // Clear any existing timeout
+            if (jsonpTimeout) {
+                clearTimeout(jsonpTimeout);
+                jsonpTimeout = null;
+            }
             
             // Create JSONP script
             const script = document.createElement('script');
             script.id = 'jsonp-script';
             script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
             
-            // Timeout fallback
-            const timeout = setTimeout(() => {
+            // Error handling for script loading
+            script.onerror = function() {
+                console.error('❌ JSONP script failed to load');
+                if (jsonpTimeout) {
+                    clearTimeout(jsonpTimeout);
+                    jsonpTimeout = null;
+                }
                 loading.innerHTML = `
                     <div class="error-container">
-                        <div class="icon">⏱️</div>
-                        <h3>Request timed out</h3>
+                        <div class="icon">❌</div>
+                        <h3>Failed to load profile</h3>
                         <p>Please check your connection and try again</p>
                         <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
                     </div>
                 `;
                 loading.style.display = 'block';
-            }, 15000);
-            
-            // Handle successful load
-            window.handleProfileData = function(data) {
-                clearTimeout(timeout);
-                handleProfileData(data);
             };
             
-            // Handle script errors
-            script.onerror = function() {
-                clearTimeout(timeout);
-                loading.innerHTML = `
-                    <div class="error-container">
-                        <div class="icon">❌</div>
-                        <h3>Failed to load profile</h3>
-                        <p>Please refresh the page or try again later</p>
-                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
-                    </div>
-                `;
-                loading.style.display = 'block';
-            };
+            // Set timeout (10 seconds)
+            jsonpTimeout = setTimeout(function() {
+                if (!isDataLoaded) {
+                    console.error('⏱️ JSONP request timed out');
+                    loading.innerHTML = `
+                        <div class="error-container">
+                            <div class="icon">⏱️</div>
+                            <h3>Request timed out</h3>
+                            <p>Please check your connection and try again</p>
+                            <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                        </div>
+                    `;
+                    loading.style.display = 'block';
+                }
+            }, 10000);
             
+            // Add script to page
             document.head.appendChild(script);
             console.log('📡 JSONP request sent to:', script.src);
         }
-        
+
         // =============================================
         // Utility Functions
         // =============================================
@@ -221,7 +255,7 @@
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
-        
+
         // =============================================
         // Start
         // =============================================
