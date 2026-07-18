@@ -89,16 +89,20 @@
             transition: border-color 0.2s ease;
         }
         #content a:hover { border-bottom-color: #1e40af; }
-        .notice {
-            background: #f8fafc;
-            border-left: 4px solid #1e40af;
-            padding: 16px 20px;
-            margin: 16px 0;
-            border-radius: 4px;
+        #content .auto-tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem 1rem;
+            margin: 1.5rem 0;
         }
-        .notice-top { border-left-color: #1e40af; }
-        .notice-center { border-left-color: #0891b2; }
-        .notice-bottom { border-left-color: #059669; }
+        #content .auto-tag-list .tag-item {
+            background: #eef2ff;
+            color: #1e40af;
+            padding: 0.4rem 1.2rem;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
         .error-container {
             text-align: center;
             padding: 50px 20px;
@@ -125,6 +129,17 @@
             padding-top: 20px;
             border-top: 1px solid #e9eef2;
         }
+        /* Notice styles */
+        .notice {
+            background: #f8fafc;
+            border-left: 4px solid #1e40af;
+            padding: 16px 20px;
+            margin: 16px 0;
+            border-radius: 4px;
+        }
+        .notice-top { border-left-color: #1e40af; }
+        .notice-center { border-left-color: #0891b2; }
+        .notice-bottom { border-left-color: #059669; }
         @media (max-width: 640px) {
             body { padding: 24px 16px; }
             .card { padding: 28px 20px; }
@@ -144,23 +159,26 @@
 
     <script>
         // =============================================
-        // CONFIGURATION
+        // SIMPLE JSONP SOLUTION - NO NOTICES
         // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
-        const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
-        let loadCount = 0;
-        let noticeCount = 0;
-        const totalNotices = 3;
 
         // =============================================
-        // Display Profile Data
+        // JSONP Callback Handler
         // =============================================
-        function displayProfile(data) {
+        function handleProfileData(data) {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
             const cacheInfo = document.getElementById('cache-info');
+            
+            console.log('📦 JSONP callback received');
+            
+            if (jsonpTimeout) {
+                clearTimeout(jsonpTimeout);
+                jsonpTimeout = null;
+            }
             
             if (!data || !data.title || !data.content) {
                 loading.innerHTML = `
@@ -174,11 +192,6 @@
                 return;
             }
             
-            if (jsonpTimeout) {
-                clearTimeout(jsonpTimeout);
-                jsonpTimeout = null;
-            }
-            
             document.title = data.title + ' | Founder, Norielix | Norielix';
             
             let html = `<h1>${escapeHtml(data.title)}</h1>`;
@@ -186,15 +199,6 @@
                 html += `<img src="${escapeHtml(data.image)}" alt="${escapeHtml(data.title)}" loading="lazy">`;
             }
             html += data.content;
-            
-            // Add placeholder for notices
-            html += `
-                <div id="notices-container">
-                    <div id="notice-top"></div>
-                    <div id="notice-center"></div>
-                    <div id="notice-bottom"></div>
-                </div>
-            `;
             
             content.innerHTML = html;
             loading.style.display = 'none';
@@ -204,105 +208,7 @@
             cacheInfo.innerHTML = '<!-- Loaded from Redis RAM Cache! (Key: page_cache_660ff62e3fd16dbc308f23ae768ca2b1) -->';
             
             isDataLoaded = true;
-            console.log('✅ Profile displayed');
-            
-            // Load notices
-            loadNotices();
-        }
-
-        // =============================================
-        // Load Notices
-        // =============================================
-        function loadNotices() {
-            console.log('📡 Loading notices...');
-            noticeCount = 0;
-            
-            const positions = ['top', 'center', 'bottom'];
-            positions.forEach(position => {
-                loadNotice(position);
-            });
-        }
-
-        function loadNotice(position) {
-            const url = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
-            
-            const script = document.createElement('script');
-            script.id = 'notice-script-' + position;
-            script.src = url;
-            script.dataset.position = position;
-            
-            script.onerror = function() {
-                console.error('❌ Failed to load notice:', position);
-                const container = document.getElementById('notice-' + position);
-                if (container) {
-                    container.innerHTML = `<div class="notice" style="border-left-color: #dc2626;">⚠️ Could not load notice</div>`;
-                }
-                checkNoticesComplete();
-            };
-            
-            document.head.appendChild(script);
-            console.log('📡 Loading notice:', position);
-        }
-
-        // =============================================
-        // JSONP Callback for Notices
-        // =============================================
-        function handleNoticeData(data) {
-            const positions = ['top', 'center', 'bottom'];
-            let targetPosition = null;
-            
-            for (const pos of positions) {
-                const container = document.getElementById('notice-' + pos);
-                if (container && !container.hasChildNodes()) {
-                    targetPosition = pos;
-                    break;
-                }
-            }
-            
-            if (!targetPosition) {
-                const container = document.getElementById('notice-top');
-                if (container && !container.hasChildNodes()) {
-                    targetPosition = 'top';
-                } else {
-                    targetPosition = 'center';
-                }
-            }
-            
-            const container = document.getElementById('notice-' + targetPosition);
-            
-            if (!container) {
-                console.error('❌ Notice container not found');
-                return;
-            }
-            
-            if (data && data.content) {
-                container.innerHTML = `<div class="notice notice-${targetPosition}">${data.content}</div>`;
-                console.log('✅ Notice loaded:', targetPosition);
-            } else if (data && data.notice) {
-                container.innerHTML = `<div class="notice notice-${targetPosition}">${data.notice}</div>`;
-                console.log('✅ Notice loaded:', targetPosition);
-            } else {
-                container.innerHTML = '';
-                console.log('ℹ️ No notice for:', targetPosition);
-            }
-            
-            checkNoticesComplete();
-        }
-
-        function checkNoticesComplete() {
-            noticeCount++;
-            if (noticeCount >= totalNotices) {
-                console.log('✅ All notices loaded');
-                // All notices are loaded
-            }
-        }
-
-        // =============================================
-        // JSONP Callback Handler for Profile
-        // =============================================
-        function handleProfileData(data) {
-            console.log('📦 Profile JSONP callback received');
-            displayProfile(data);
+            console.log('✅ Profile displayed successfully');
         }
 
         // =============================================
@@ -311,11 +217,9 @@
         function loadProfile() {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
-            const cacheInfo = document.getElementById('cache-info');
             
             isDataLoaded = false;
             content.style.display = 'none';
-            cacheInfo.innerHTML = '';
             
             loading.style.display = 'block';
             loading.innerHTML = `
@@ -323,14 +227,16 @@
                 <div>Loading profile</div>
             `;
             
-            document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
-            document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
+            // Remove old script
+            const oldScript = document.getElementById('jsonp-script');
+            if (oldScript) oldScript.remove();
             
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
                 jsonpTimeout = null;
             }
             
+            // Create JSONP script
             const script = document.createElement('script');
             script.id = 'jsonp-script';
             script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
