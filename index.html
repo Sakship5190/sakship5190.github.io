@@ -264,7 +264,7 @@
     </style>
 </head>
 <body>
-    <!-- TOP NOTICE CONTAINER - Matches original page -->
+    <!-- TOP NOTICE CONTAINER -->
     <div class="nx-notice-ajax-container" data-position="top" data-post-id="60" style="display:none"></div>
 
     <div class="card">
@@ -276,10 +276,10 @@
         <div id="cache-info" class="cache-info"></div>
     </div>
 
-    <!-- CENTER NOTICE CONTAINER - Matches original page -->
+    <!-- CENTER NOTICE CONTAINER -->
     <div class="nx-notice-ajax-container" data-position="center" data-post-id="60" style="display:none"></div>
 
-    <!-- BOTTOM NOTICE CONTAINER - Matches original page -->
+    <!-- BOTTOM NOTICE CONTAINER -->
     <div class="nx-notice-ajax-container" data-position="bottom" data-post-id="60" style="display:none"></div>
 
     <script>
@@ -327,31 +327,27 @@
             isDataLoaded = true;
             console.log('Profile displayed');
             
+            // Load notices using the original page's method
             loadNotices();
         }
 
         function loadNotices() {
             console.log('Loading notices...');
             var containers = document.querySelectorAll('.nx-notice-ajax-container');
+            console.log('Found containers:', containers.length);
             
             containers.forEach(function(container) {
                 var postId = container.getAttribute('data-post-id') || '0';
                 var position = container.getAttribute('data-position') || 'top';
                 
-                if (container.getAttribute('data-loaded') === '1') return;
-                container.setAttribute('data-loaded', '1');
+                console.log('Loading notice for position:', position);
                 
+                // Use JSONP to fetch the notice
                 var script = document.createElement('script');
                 script.src = PROXY_URL + '?type=notices&post_id=' + postId + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
                 script.dataset.position = position;
-                script.dataset.containerId = 'container-' + position;
-                
-                script.onerror = function() {
-                    console.warn('Notice load failed for position:', position);
-                };
-                
                 document.head.appendChild(script);
-                console.log('Loading notice:', position);
+                console.log('Notice request sent for:', position);
             });
         }
 
@@ -359,19 +355,30 @@
             console.log('Notice data received:', data);
             
             if (!data || !data.success || !data.html) {
+                console.log('No notice data or success false');
                 return;
             }
             
             var html = data.html;
             
-            // Find which container this notice belongs to
+            // Check if this is a center/modal notice
+            if (html.includes('modal') || html.includes('nx-modal')) {
+                var overlay = document.createElement('div');
+                overlay.className = 'nx-modal-overlay nx-blur-bg';
+                overlay.innerHTML = html;
+                document.body.appendChild(overlay);
+                console.log('Center modal notice displayed');
+                return;
+            }
+            
+            // Find a container that hasn't been filled yet
             var containers = document.querySelectorAll('.nx-notice-ajax-container');
             var targetContainer = null;
             
-            // Find the first container that is still hidden (not loaded yet)
             for (var i = 0; i < containers.length; i++) {
                 var container = containers[i];
-                if (container.style.display === 'none' || container.style.display === '') {
+                // Check if container is empty (no children and hidden)
+                if (container.children.length === 0 && (container.style.display === 'none' || container.style.display === '')) {
                     targetContainer = container;
                     break;
                 }
@@ -382,20 +389,10 @@
                 return;
             }
             
-            // Check if this is a center/modal notice by looking at the HTML
-            if (html.includes('modal') || html.includes('nx-modal') || html.includes('overlay')) {
-                var overlay = document.createElement('div');
-                overlay.className = 'nx-modal-overlay nx-blur-bg';
-                overlay.innerHTML = html;
-                document.body.appendChild(overlay);
-                console.log('Center notice displayed as modal');
-                return;
-            }
-            
-            // For top/bottom notices, insert into the container
+            // Insert the notice HTML
             targetContainer.innerHTML = html;
             targetContainer.style.display = '';
-            console.log('Notice displayed in position:', targetContainer.getAttribute('data-position'));
+            console.log('Notice displayed in:', targetContainer.getAttribute('data-position'));
         }
 
         function handleProfileData(data) {
@@ -416,7 +413,6 @@
             document.querySelectorAll('.nx-notice-ajax-container').forEach(function(container) {
                 container.innerHTML = '';
                 container.style.display = 'none';
-                container.removeAttribute('data-loaded');
             });
             
             // Remove any modal overlays
@@ -430,7 +426,6 @@
                 <div>Loading profile</div>
             `;
             
-            document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
             document.querySelectorAll('[data-position]').forEach(el => el.remove());
             
             if (jsonpTimeout) {
@@ -439,7 +434,6 @@
             }
             
             const script = document.createElement('script');
-            script.id = 'jsonp-script';
             script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
             
             script.onerror = function() {
