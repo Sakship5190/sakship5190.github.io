@@ -89,20 +89,38 @@
             transition: border-color 0.2s ease;
         }
         #content a:hover { border-bottom-color: #1e40af; }
-        #content .auto-tag-list {
+        
+        /* ============================================================
+           NOTICE SYSTEM
+           ============================================================ */
+        .notice {
+            background: #f8fafc;
+            border-left: 4px solid #1e40af;
+            padding: 16px 20px;
+            margin: 16px 0;
+            border-radius: 4px;
             display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem 1rem;
-            margin: 1.5rem 0;
+            align-items: flex-start;
+            gap: 12px;
         }
-        #content .auto-tag-list .tag-item {
-            background: #eef2ff;
-            color: #1e40af;
-            padding: 0.4rem 1.2rem;
-            border-radius: 40px;
-            font-size: 0.9rem;
-            font-weight: 500;
+        .notice-top { border-left-color: #1e40af; }
+        .notice-center { border-left-color: #0891b2; }
+        .notice-bottom { border-left-color: #059669; }
+        .notice-icon { flex-shrink: 0; font-size: 1.2rem; margin-top: 2px; }
+        .notice-body { flex: 1; }
+        .notice-body p:last-child { margin-bottom: 0; }
+        .notice-close {
+            flex-shrink: 0;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 1.1rem;
+            transition: color 0.2s ease;
         }
+        .notice-close:hover { color: #0b1e42; }
+        
         .error-container {
             text-align: center;
             padding: 50px 20px;
@@ -129,21 +147,12 @@
             padding-top: 20px;
             border-top: 1px solid #e9eef2;
         }
-        /* Notice styles */
-        .notice {
-            background: #f8fafc;
-            border-left: 4px solid #1e40af;
-            padding: 16px 20px;
-            margin: 16px 0;
-            border-radius: 4px;
-        }
-        .notice-top { border-left-color: #1e40af; }
-        .notice-center { border-left-color: #0891b2; }
-        .notice-bottom { border-left-color: #059669; }
+        .notice-placeholder { display: none; }
         @media (max-width: 640px) {
             body { padding: 24px 16px; }
             .card { padding: 28px 20px; }
             #content h1 { font-size: 1.8rem; }
+            .notice { padding: 12px 16px; font-size: 14px; }
         }
     </style>
 </head>
@@ -159,26 +168,22 @@
 
     <script>
         // =============================================
-        // SIMPLE JSONP SOLUTION - NO NOTICES
+        // CONFIGURATION
         // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
+        const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
+        let noticeCount = 0;
+        const totalNotices = 3;
 
         // =============================================
-        // JSONP Callback Handler
+        // Display Profile Data
         // =============================================
-        function handleProfileData(data) {
+        function displayProfile(data) {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
             const cacheInfo = document.getElementById('cache-info');
-            
-            console.log('📦 JSONP callback received');
-            
-            if (jsonpTimeout) {
-                clearTimeout(jsonpTimeout);
-                jsonpTimeout = null;
-            }
             
             if (!data || !data.title || !data.content) {
                 loading.innerHTML = `
@@ -192,6 +197,11 @@
                 return;
             }
             
+            if (jsonpTimeout) {
+                clearTimeout(jsonpTimeout);
+                jsonpTimeout = null;
+            }
+            
             document.title = data.title + ' | Founder, Norielix | Norielix';
             
             let html = `<h1>${escapeHtml(data.title)}</h1>`;
@@ -200,15 +210,156 @@
             }
             html += data.content;
             
+            // Add notice placeholders
+            html += `
+                <div id="notices-container">
+                    <div id="notice-top" class="notice-placeholder"></div>
+                    <div id="notice-center" class="notice-placeholder"></div>
+                    <div id="notice-bottom" class="notice-placeholder"></div>
+                </div>
+            `;
+            
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
             
-            // Show cache info
             cacheInfo.innerHTML = '<!-- Loaded from Redis RAM Cache! (Key: page_cache_660ff62e3fd16dbc308f23ae768ca2b1) -->';
             
             isDataLoaded = true;
-            console.log('✅ Profile displayed successfully');
+            console.log('✅ Profile displayed');
+            
+            // Load notices
+            loadNotices();
+        }
+
+        // =============================================
+        // Load Notices
+        // =============================================
+        function loadNotices() {
+            console.log('📡 Loading notices...');
+            noticeCount = 0;
+            
+            const positions = ['top', 'center', 'bottom'];
+            positions.forEach(position => {
+                loadNotice(position);
+            });
+        }
+
+        function loadNotice(position) {
+            const url = PROXY_URL + '?type=notices&post_id=' + POST_ID + '&position=' + position + '&callback=handleNoticeData&t=' + Date.now();
+            
+            const script = document.createElement('script');
+            script.id = 'notice-script-' + position;
+            script.src = url;
+            script.dataset.position = position;
+            
+            script.onerror = function() {
+                console.error('❌ Failed to load notice:', position);
+                const container = document.getElementById('notice-' + position);
+                if (container) {
+                    container.innerHTML = `<div class="notice notice-${position}"><span class="notice-icon">⚠️</span><div class="notice-body">Could not load notice</div></div>`;
+                    container.className = 'notice notice-' + position;
+                }
+                checkNoticesComplete();
+            };
+            
+            document.head.appendChild(script);
+            console.log('📡 Loading notice:', position);
+        }
+
+        // =============================================
+        // JSONP Callback for Notices
+        // =============================================
+        function handleNoticeData(data) {
+            // Find which position this notice belongs to
+            const positions = ['top', 'center', 'bottom'];
+            let targetPosition = null;
+            
+            // Find the first empty container
+            for (const pos of positions) {
+                const container = document.getElementById('notice-' + pos);
+                if (container && container.className === 'notice-placeholder') {
+                    targetPosition = pos;
+                    break;
+                }
+            }
+            
+            // If all are filled, use the first one that's still a placeholder
+            if (!targetPosition) {
+                for (const pos of positions) {
+                    const container = document.getElementById('notice-' + pos);
+                    if (container && container.className === 'notice-placeholder') {
+                        targetPosition = pos;
+                        break;
+                    }
+                }
+            }
+            
+            // If still no target, use top
+            if (!targetPosition) {
+                targetPosition = 'top';
+            }
+            
+            const container = document.getElementById('notice-' + targetPosition);
+            
+            if (!container) {
+                console.error('❌ Notice container not found for position:', targetPosition);
+                return;
+            }
+            
+            // Check if there's actual content
+            let hasContent = false;
+            let contentText = '';
+            
+            if (data && data.content) {
+                contentText = data.content;
+                hasContent = true;
+            } else if (data && data.notice) {
+                contentText = data.notice;
+                hasContent = true;
+            }
+            
+            if (hasContent && contentText.trim().length > 0) {
+                // Get the icon based on position
+                const icons = {
+                    'top': '📢',
+                    'center': 'ℹ️',
+                    'bottom': '📌'
+                };
+                const icon = icons[targetPosition] || '📢';
+                
+                container.innerHTML = `
+                    <div class="notice notice-${targetPosition}">
+                        <span class="notice-icon">${icon}</span>
+                        <div class="notice-body">${contentText}</div>
+                        <button class="notice-close" onclick="this.closest('.notice').style.display='none'">✕</button>
+                    </div>
+                `;
+                container.className = ''; // Remove placeholder class
+                console.log('✅ Notice loaded:', targetPosition);
+            } else {
+                // No content - hide this notice
+                container.className = 'notice-placeholder';
+                container.innerHTML = '';
+                console.log('ℹ️ No notice for:', targetPosition);
+            }
+            
+            checkNoticesComplete();
+        }
+
+        function checkNoticesComplete() {
+            noticeCount++;
+            if (noticeCount >= totalNotices) {
+                console.log('✅ All notices processed');
+            }
+        }
+
+        // =============================================
+        // JSONP Callback Handler for Profile
+        // =============================================
+        function handleProfileData(data) {
+            console.log('📦 Profile JSONP callback received');
+            displayProfile(data);
         }
 
         // =============================================
@@ -217,9 +368,11 @@
         function loadProfile() {
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
+            const cacheInfo = document.getElementById('cache-info');
             
             isDataLoaded = false;
             content.style.display = 'none';
+            cacheInfo.innerHTML = '';
             
             loading.style.display = 'block';
             loading.innerHTML = `
@@ -227,16 +380,15 @@
                 <div>Loading profile</div>
             `;
             
-            // Remove old script
-            const oldScript = document.getElementById('jsonp-script');
-            if (oldScript) oldScript.remove();
+            // Remove old scripts
+            document.querySelectorAll('[id^="jsonp-script"]').forEach(el => el.remove());
+            document.querySelectorAll('[id^="notice-script-"]').forEach(el => el.remove());
             
             if (jsonpTimeout) {
                 clearTimeout(jsonpTimeout);
                 jsonpTimeout = null;
             }
             
-            // Create JSONP script
             const script = document.createElement('script');
             script.id = 'jsonp-script';
             script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
