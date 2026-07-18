@@ -282,8 +282,8 @@
         const POST_ID = 60;
         let jsonpTimeout = null;
         let isDataLoaded = false;
-        let noticeCount = 0;
-        const totalNotices = 3;
+        let loadedNotices = {};
+        const noticePositions = ['top', 'bottom', 'center'];
 
         function displayProfile(data) {
             const loading = document.getElementById('loading');
@@ -329,10 +329,9 @@
 
         function loadNotices() {
             console.log('Loading notices...');
-            noticeCount = 0;
+            loadedNotices = {};
             
-            const positions = ['top', 'center', 'bottom'];
-            positions.forEach(position => {
+            noticePositions.forEach(function(position) {
                 loadNotice(position);
             });
         }
@@ -347,6 +346,7 @@
             
             script.onerror = function() {
                 console.error('Failed to load notice:', position);
+                loadedNotices[position] = 'error';
                 checkNoticesComplete();
             };
             
@@ -358,16 +358,20 @@
             console.log('Notice data received:', data);
             
             if (!data || data.error) {
-                console.log('No notice available');
+                console.log('No notice for this position');
                 checkNoticesComplete();
                 return;
             }
             
             let htmlContent = null;
             let noticeType = 'info';
+            let position = 'top';
             
             if (data.success === true && data.html) {
                 htmlContent = data.html;
+                if (htmlContent.includes('modal') || htmlContent.includes('center')) {
+                    position = 'center';
+                }
             } else if (data.content) {
                 htmlContent = data.content;
             } else if (data.notice) {
@@ -375,50 +379,44 @@
             }
             
             if (htmlContent && htmlContent.trim().length > 0) {
-                const containerId = htmlContent.includes('modal') ? 'center' : 
-                                   (document.getElementById('notice-top-container').children.length === 0 ? 'top' : 'bottom');
-                
-                let container;
-                if (containerId === 'center') {
+                if (position === 'center' || htmlContent.includes('modal')) {
                     const overlay = document.createElement('div');
                     overlay.className = 'nx-modal-overlay nx-blur-bg';
                     overlay.innerHTML = htmlContent;
                     document.body.appendChild(overlay);
-                    return;
+                    console.log('Center notice displayed as modal');
                 } else {
-                    container = document.getElementById('notice-' + containerId + '-container');
-                    if (!container) {
-                        container = document.getElementById('notice-top-container');
+                    const container = document.getElementById('notice-top-container');
+                    if (container) {
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'nx-notice nx-notice-info';
+                        
+                        const iconMap = {
+                            'top': '📢',
+                            'bottom': '📌'
+                        };
+                        const icon = iconMap[position] || '📢';
+                        
+                        let noticeClass = 'nx-notice-info';
+                        if (htmlContent.includes('success')) {
+                            noticeClass = 'nx-notice-success';
+                        } else if (htmlContent.includes('warning')) {
+                            noticeClass = 'nx-notice-warning';
+                        } else if (htmlContent.includes('error') || htmlContent.includes('danger')) {
+                            noticeClass = 'nx-notice-danger';
+                        }
+                        
+                        wrapper.className = 'nx-notice ' + noticeClass;
+                        
+                        wrapper.innerHTML = `
+                            <span class="nx-notice-icon">${icon}</span>
+                            <div class="nx-notice-body">${htmlContent}</div>
+                            <button class="nx-notice-close" onclick="this.closest('.nx-notice').remove()">✕</button>
+                        `;
+                        
+                        container.appendChild(wrapper);
+                        console.log('Notice displayed in:', position);
                     }
-                }
-                
-                if (container) {
-                    const wrapper = document.createElement('div');
-                    wrapper.className = 'nx-notice nx-notice-info';
-                    
-                    const iconMap = {
-                        'top': '📢',
-                        'center': 'ℹ️',
-                        'bottom': '📌'
-                    };
-                    const icon = iconMap[containerId] || '📢';
-                    
-                    wrapper.innerHTML = `
-                        <span class="nx-notice-icon">${icon}</span>
-                        <div class="nx-notice-body">${htmlContent}</div>
-                        <button class="nx-notice-close" onclick="this.closest('.nx-notice').remove()">✕</button>
-                    `;
-                    
-                    if (htmlContent.includes('success') || htmlContent.includes('Success')) {
-                        wrapper.className = 'nx-notice nx-notice-success';
-                    } else if (htmlContent.includes('warning') || htmlContent.includes('Warning')) {
-                        wrapper.className = 'nx-notice nx-notice-warning';
-                    } else if (htmlContent.includes('error') || htmlContent.includes('Error') || htmlContent.includes('danger')) {
-                        wrapper.className = 'nx-notice nx-notice-danger';
-                    }
-                    
-                    container.appendChild(wrapper);
-                    console.log('Notice displayed in:', containerId);
                 }
             }
             
@@ -426,10 +424,7 @@
         }
 
         function checkNoticesComplete() {
-            noticeCount++;
-            if (noticeCount >= totalNotices) {
-                console.log('All notices processed');
-            }
+            console.log('Notice loaded');
         }
 
         function handleProfileData(data) {
