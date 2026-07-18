@@ -45,16 +45,6 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        #loading::after {
-            content: '...';
-            animation: dots 1.5s steps(3, end) infinite;
-        }
-        @keyframes dots {
-            0% { content: ''; }
-            33% { content: '.'; }
-            66% { content: '..'; }
-            100% { content: '...'; }
-        }
         #content { display: none; }
         #content h1 {
             color: #1e40af;
@@ -121,33 +111,28 @@
 
     <script>
         // =============================================
-        // HYBRID APPROACH: FETCH + JSONP FALLBACK
+        // PERMANENT SOLUTION: JSONP (No CORS, No Limits)
         // =============================================
         const PROXY_URL = 'https://www.norielix.com/api/mahad-proxy.php';
-        const JSONP_URL = PROXY_URL + '?callback=handleJSONP';
-        
-        let jsonpLoaded = false;
-        let jsonpTimeout = null;
         
         // =============================================
-        // JSONP Handler Function
+        // JSONP Handler
         // =============================================
-        function handleJSONP(data) {
-            jsonpLoaded = true;
-            clearTimeout(jsonpTimeout);
-            console.log('✅ JSONP data received');
-            displayProfile(data);
-        }
-        
-        // =============================================
-        // Display Function
-        // =============================================
-        function displayProfile(data) {
+        function handleProfileData(data) {
+            console.log('✅ Profile data received via JSONP');
+            
             const loading = document.getElementById('loading');
             const content = document.getElementById('content');
             
             if (!data || !data.title || !data.content) {
-                throw new Error('Invalid data received');
+                loading.innerHTML = `
+                    <div class="error-container">
+                        <div class="icon">⚠️</div>
+                        <h3>Invalid data received</h3>
+                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                    </div>
+                `;
+                return;
             }
             
             document.title = data.title + ' | Norielix';
@@ -161,12 +146,14 @@
             content.innerHTML = html;
             loading.style.display = 'none';
             content.style.display = 'block';
+            
+            console.log('✅ Profile displayed successfully');
         }
         
         // =============================================
-        // Main Load Function
+        // Load Profile via JSONP
         // =============================================
-        async function loadProfile() {
+        function loadProfile() {
             const loading = document.getElementById('loading');
             
             loading.style.display = 'block';
@@ -176,83 +163,50 @@
                 <div>Loading profile</div>
             `;
             
-            // =============================================
-            // Method 1: Try Fetch with CORS
-            // =============================================
-            try {
-                console.log('📡 Attempting fetch with CORS...');
-                
-                const response = await fetch(PROXY_URL, {
-                    cache: 'no-store',
-                    headers: {
-                        'Cache-Control': 'no-cache',
-                        'Pragma': 'no-cache'
-                    }
-                });
-                
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                
-                const data = await response.json();
-                console.log('✅ Fetch successful!');
-                displayProfile(data);
-                return;
-                
-            } catch (error) {
-                console.log('❌ Fetch failed, trying JSONP...', error.message);
-                
-                // =============================================
-                // Method 2: Fallback to JSONP
-                // =============================================
-                try {
-                    // Remove old JSONP script if it exists
-                    const oldScript = document.getElementById('jsonp-script');
-                    if (oldScript) oldScript.remove();
-                    
-                    // Create new JSONP script
-                    const script = document.createElement('script');
-                    script.id = 'jsonp-script';
-                    script.src = JSONP_URL + '&t=' + Date.now();
-                    
-                    // Set timeout for JSONP (10 seconds)
-                    jsonpLoaded = false;
-                    jsonpTimeout = setTimeout(() => {
-                        if (!jsonpLoaded) {
-                            console.error('❌ JSONP timeout');
-                            loading.innerHTML = `
-                                <div class="error-container">
-                                    <div class="icon">⚠️</div>
-                                    <h3>Failed to load profile</h3>
-                                    <p>Please refresh the page or try again later</p>
-                                    <button class="retry-btn" onclick="loadProfile()">
-                                        🔄 Try Again
-                                    </button>
-                                </div>
-                            `;
-                            loading.style.display = 'block';
-                        }
-                    }, 10000);
-                    
-                    // Add script to page
-                    document.head.appendChild(script);
-                    console.log('📡 JSONP request sent');
-                    
-                } catch (jsonpError) {
-                    console.error('❌ JSONP error:', jsonpError);
-                    loading.innerHTML = `
-                        <div class="error-container">
-                            <div class="icon">⚠️</div>
-                            <h3>Failed to load profile</h3>
-                            <p>Please refresh the page or try again later</p>
-                            <button class="retry-btn" onclick="loadProfile()">
-                                🔄 Try Again
-                            </button>
-                        </div>
-                    `;
-                    loading.style.display = 'block';
-                }
-            }
+            // Remove old script if it exists
+            const oldScript = document.getElementById('jsonp-script');
+            if (oldScript) oldScript.remove();
+            
+            // Create JSONP script
+            const script = document.createElement('script');
+            script.id = 'jsonp-script';
+            script.src = PROXY_URL + '?callback=handleProfileData&t=' + Date.now();
+            
+            // Timeout fallback
+            const timeout = setTimeout(() => {
+                loading.innerHTML = `
+                    <div class="error-container">
+                        <div class="icon">⏱️</div>
+                        <h3>Request timed out</h3>
+                        <p>Please check your connection and try again</p>
+                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                    </div>
+                `;
+                loading.style.display = 'block';
+            }, 15000);
+            
+            // Handle successful load
+            window.handleProfileData = function(data) {
+                clearTimeout(timeout);
+                handleProfileData(data);
+            };
+            
+            // Handle script errors
+            script.onerror = function() {
+                clearTimeout(timeout);
+                loading.innerHTML = `
+                    <div class="error-container">
+                        <div class="icon">❌</div>
+                        <h3>Failed to load profile</h3>
+                        <p>Please refresh the page or try again later</p>
+                        <button class="retry-btn" onclick="loadProfile()">🔄 Try Again</button>
+                    </div>
+                `;
+                loading.style.display = 'block';
+            };
+            
+            document.head.appendChild(script);
+            console.log('📡 JSONP request sent to:', script.src);
         }
         
         // =============================================
